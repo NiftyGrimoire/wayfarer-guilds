@@ -7,25 +7,109 @@
       "name": "Provision Pack",
       "cost": 0,
       "types": [
+        "currency",
         "equipment"
       ],
       "starterCopies": 6,
-      "description": "1 supply",
+      "description": "Gain 1 coin.",
       "play": [
         {
           "effect": "bonus",
-          "supplies": 1
+          "coins": 1
+        }
+      ],
+      "marketCopies": 40
+    },
+    {
+      "id": "guild-mark",
+      "name": "Guild Mark",
+      "cost": 3,
+      "types": [
+        "currency"
+      ],
+      "marketCopies": 30,
+      "description": "Gain 2 coins.",
+      "play": [
+        {
+          "effect": "bonus",
+          "coins": 2
         }
       ]
+    },
+    {
+      "id": "sunstone-seal",
+      "name": "Sunstone Seal",
+      "cost": 6,
+      "types": [
+        "currency"
+      ],
+      "marketCopies": 20,
+      "description": "Gain 3 coins.",
+      "play": [
+        {
+          "effect": "bonus",
+          "coins": 3
+        }
+      ]
+    },
+    {
+      "id": "homestead-charter",
+      "name": "Homestead Charter",
+      "cost": 2,
+      "types": [
+        "score",
+        "holding"
+      ],
+      "marketCopies": 12,
+      "description": "Worth 1 point at game end.",
+      "play": [],
+      "score": {
+        "effect": "fixed",
+        "points": 1
+      },
+      "starterCopies": 2
+    },
+    {
+      "id": "waystation-deed",
+      "name": "Waystation Deed",
+      "cost": 5,
+      "types": [
+        "score",
+        "holding"
+      ],
+      "marketCopies": 12,
+      "description": "Worth 3 points at game end.",
+      "play": [],
+      "score": {
+        "effect": "fixed",
+        "points": 3
+      }
+    },
+    {
+      "id": "citadel-grant",
+      "name": "Citadel Grant",
+      "cost": 8,
+      "types": [
+        "score",
+        "holding"
+      ],
+      "marketCopies": 12,
+      "description": "Worth 6 points at game end.",
+      "play": [],
+      "score": {
+        "effect": "fixed",
+        "points": 6
+      }
     },
     {
       "id": "trail-journal",
       "name": "Trail Journal",
       "cost": 0,
       "types": [
+        "action",
         "knowledge"
       ],
-      "starterCopies": 3,
+      "starterCopies": 1,
       "description": "1 insight",
       "play": [
         {
@@ -39,6 +123,7 @@
       "name": "Ridge Scout",
       "cost": 0,
       "types": [
+        "action",
         "ally"
       ],
       "starterCopies": 1,
@@ -55,14 +140,15 @@
       "name": "Forager",
       "cost": 2,
       "types": [
+        "action",
         "ally"
       ],
       "marketCopies": 7,
-      "description": "2 supplies",
+      "description": "2 coins",
       "play": [
         {
           "effect": "bonus",
-          "supplies": 2
+          "coins": 2
         }
       ]
     },
@@ -71,6 +157,7 @@
       "name": "Cartographer",
       "cost": 3,
       "types": [
+        "action",
         "ally",
         "knowledge"
       ],
@@ -89,14 +176,15 @@
       "name": "Caravan Trader",
       "cost": 4,
       "types": [
+        "action",
         "ally"
       ],
       "marketCopies": 7,
-      "description": "3 supplies",
+      "description": "3 coins",
       "play": [
         {
           "effect": "bonus",
-          "supplies": 3
+          "coins": 3
         }
       ]
     },
@@ -105,6 +193,7 @@
       "name": "Archive Keeper",
       "cost": 4,
       "types": [
+        "action",
         "ally",
         "knowledge"
       ],
@@ -122,16 +211,17 @@
       "name": "Frontier Envoy",
       "cost": 5,
       "types": [
+        "action",
         "ally"
       ],
       "marketCopies": 7,
-      "description": "1 supply; 1 insight; 2 renown",
+      "description": "1 coin; 1 insight; 2 renown",
       "play": [
         {
           "effect": "bonus",
-          "supplies": 1,
           "insight": 1,
-          "renown": 2
+          "renown": 2,
+          "coins": 1
         }
       ]
     },
@@ -140,15 +230,16 @@
       "name": "Mountain Guide",
       "cost": 5,
       "types": [
+        "action",
         "ally"
       ],
       "marketCopies": 7,
-      "description": "1 supply; draw 2",
+      "description": "1 coin; draw 2",
       "play": [
         {
           "effect": "bonus",
-          "supplies": 1,
-          "cards": 2
+          "cards": 2,
+          "coins": 1
         }
       ]
     },
@@ -157,6 +248,7 @@
       "name": "Guild Chronicler",
       "cost": 6,
       "types": [
+        "action",
         "ally",
         "knowledge"
       ],

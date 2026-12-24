@@ -1,6 +1,6 @@
 # Wayfarer Guilds - LAN deck-building prototype
 
-A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. The included card catalog, names, and game rules are original demonstration content, not a Dominion implementation or licensed release. No third-party artwork is included.
+A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. This is an original fantasy game using a shared deck-building economy and its own rotating guild market, insight and renown rules. No third-party artwork is included.
 
 ## Open and run
 
@@ -20,30 +20,46 @@ A native Android multiplayer project intended to establish reusable LAN infrastr
 
 Some guest networks isolate clients and block local connections; try a private network or hotspot. Keep the host app open. Leaving mid-game ends the session. The prototype is for trusted private LANs, not internet exposure: there is no authentication for guests, encryption, persistence, reconnection, or host migration yet.
 
+## Current game rules
+
+- Start with six Provision Packs, two Homestead Charters, one Trail Journal and one Ridge Scout.
+- A turn begins with five cards, two guild actions and two purchases. Currency cards do not cost actions; holdings are not playable. Other cards use one action. Currency and guild effects produce coins, insight, card draws or renown.
+- The six permanent supply piles are separate from the rotating five-offer guild market. A purchase uses one purchase and the listed coin cost, adds a card to the discard pile, and reduces stock. A guild-market purchase rotates the offer; basic piles stay in place, even if empty.
+- Every three insight becomes one renown at turn end. After ten rounds or a completed round with a guild at 25 renown, the highest total of renown and holding points wins.
+
+| Basic card | Cost | Value |
+| --- | ---: | --- |
+| Provision Pack | 0 | 1 coin on play |
+| Guild Mark | 3 | 2 coins on play |
+| Sunstone Seal | 6 | 3 coins on play |
+| Homestead Charter | 2 | 1 point |
+| Waystation Deed | 5 | 3 points |
+| Citadel Grant | 8 | 6 points |
+
 ## Architecture
 
 - `core/Card.java` - immutable card definitions; CardCatalog reads the bundled compact JSON catalog.
-- `core/Game.java` - authoritative rules, turn checks, legal actions, deck state, and player-specific views. No Android dependencies.
+- `core/Game.java` - authoritative expedition policy and player-specific views; delegates physical cards, purchases, effects, choices, zones, and scoring to RulesEngine. No Android dependencies.
 - `net/Wire.java` - versioned, bounded, explicitly encoded protocol (no Java object deserialization).
 - `net/RoomServer.java` - local TCP server, room lifecycle, validation, private snapshots, and stale-action rejection.
 - `net/RoomClient.java` - TCP connection and asynchronous state/action transport.
 - `MainActivity.java` - native menus, NSD room discovery/registration, lobby, market, hand, scoreboard, and manual IP connection.
 
-The server is authoritative. Clients send commands with a state revision and the server sends a personalized snapshot to each player. An opponent's hand contents, draw pile order, and hidden market deck are never included in a player's view.
+The server is authoritative. Clients send commands with a state revision and the server sends a personalized snapshot to each player. An opponent's hand contents, draw pile order, hidden market rotation, private inspection and choice options are never included in a player's view. Current total points are shown only for the viewer until game end.
 
 ## Tests
 
 Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File tests/run.ps1` on Windows with a JDK. Tests require no Android dependencies. They exercise a complete two-player game over real TCP loopback sockets and a four-player room, including room capacity, disconnects, host authorization, turns, stale commands, purchases, and game completion.
 
-The JVM tests passed in both the original development workspace and on Windows with JDK 17. All Android Java sources compile against SDK Platform 35. A full APK build still requires Gradle to download dependencies; the development session encountered blocked outbound access for its Java process. Physical Android device testing is still needed for NSD discovery, layout, and Wi-Fi/hotspot behavior.
+The current rules and TCP tests pass on the JVM, including the private choice protocol and score-card purchases. The earlier Android source compiled against SDK 35; this UI revision has not yet been compiled against an Android SDK or tested on a device. A full APK build still requires Gradle to download dependencies; the development session encountered blocked outbound access for its Java process. Physical Android device testing is needed for NSD discovery, layout, and Wi-Fi/hotspot behavior.
 
 ## Next steps
 
 - Build the debug APK and test on two or more physical Android devices.
 - Add resumable sessions and host migration or explicit recovery.
-- Connect the advanced rule kernel and resumable choice system to LAN snapshots and the Android UI. See [effect and catalog reference](docs/effects.md).
+- Test advanced card choices, reactions and durations on actual Android devices, and expand the original catalog. See [effect and catalog reference](docs/effects.md).
 - Add match history, optional room PINs, and stronger transport security if needed.
 
 ## Advanced card rules foundation
 
-The card catalog is now data-driven. The original rotating-market mode remains playable, and peers must have matching catalog fingerprints (protocol v2). A pure Java advanced rules kernel provides reusable effect handlers, physical instance IDs, choice continuation, triggers and delayed effects; see [docs/effects.md](docs/effects.md) for supported operations and integration limitations.
+The card catalog is data-driven and peers must have matching catalog fingerprints (protocol v3). The rotating-market game now runs on the pure Java RulesEngine, and the native choice panel submits ordered option IDs with the choice ID and board revision. See [docs/effects.md](docs/effects.md) for the current reference and [standalone engine and JSON reference](docs/Wayfarer%20Guilds%20Engine%20and%20Card%20JSON%20Reference.docx) for the pre-UI engine baseline.

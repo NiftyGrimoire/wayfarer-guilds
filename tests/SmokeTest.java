@@ -34,6 +34,14 @@ public class SmokeTest {
         void action(String command,long revision,int index){client.action(command,revision,index);}
         @Override public void close(){client.close();}
     }
+    private static int playable(Game.View v){
+        for(int i=0;i<v.hand().size();i++)if(Game.canPlay(v.hand().get(i),v.actions()))return i;
+        return -1;
+    }
+    private static int currency(Game.View v){
+        for(int i=0;i<v.hand().size();i++)if(v.hand().get(i).types.contains("currency"))return i;
+        throw new AssertionError("Expected currency");
+    }
     public static void main(String[] args)throws Exception{
         try(InputStream in=Files.newInputStream(Path.of("app/src/main/assets/cards.json"))){catalog=CardCatalog.load(in);}
         // Pure rules validation, deterministic.
@@ -44,7 +52,18 @@ public class SmokeTest {
         check(game.view(a).hand().size()==5,"Initial hand");
         check(game.view(b).hand().size()==5,"Initial opponent hand");
         try{game.play(b,0);throw new AssertionError("Off-turn accepted");}catch(IllegalArgumentException expected){}
-        game.play(a,0);game.endTurn(a);check(game.view(a).turn()==b,"Turn advances");
+        Game.View initial=game.view(a);
+        check(initial.basics().size()==6&&initial.market().size()==Game.MARKET_SIZE,"Separate fixed and rotating supply");
+        check(initial.players().get(0).score()==2&&initial.players().get(1).score()==-1,"Own score visible, opponent hidden");
+        check(initial.actions()==2&&initial.buys()==2,"Initial turn budget");
+        int coin=currency(initial);game.play(a,coin);check(game.view(a).coins()==1&&game.view(a).actions()==2,"Currency play costs no action");
+        int original=game.view(a).basics().get(0).copies();game.buyBasic(a,0);
+        check(game.view(a).basics().get(0).copies()==original-1&&game.view(a).buys()==1,"Basic pile purchase");
+        game.buyBasic(a,0);try{game.buyBasic(a,0);throw new AssertionError("Third purchase accepted");}catch(IllegalArgumentException expected){}
+        for(int i=0;i<game.view(a).hand().size();i++)if(game.view(a).hand().get(i).types.contains("score")){
+            try{game.play(a,i);throw new AssertionError("Holding played");}catch(IllegalArgumentException expected){}break;
+        }
+        game.endTurn(a);check(game.view(a).turn()==b,"Turn advances");
 
         // Real TCP sessions with separate clients and server-side validation.
         try(RoomServer server=new RoomServer(catalog);
@@ -68,7 +87,7 @@ public class SmokeTest {
                 g=guest.waitFor(v->v.phase()==Game.Phase.PLAYING);
                 check(h.hand().size()==5&&g.hand().size()==5,"Personalized snapshots");
                 guest.action("PLAY",g.revision(),0);check(guest.error().contains("not your turn"),"Host validates turn");
-                long old=h.revision();host.action("PLAY",old,0);h=host.revision(old+1);
+                long old=h.revision();host.action("PLAY",old,currency(h));h=host.revision(old+1);
                 host.action("PLAY",old,0);check(host.error().contains("changed"),"Reject stale actions");
                 boolean bought=false;
                 int turnCount=0;
@@ -79,21 +98,54 @@ public class SmokeTest {
                     if(active.latest==null||active.latest.revision()<v.revision())active.revision(v.revision());
                     v=active.latest;
                     int actions=0;
-                    while(!v.hand().isEmpty()){
+                    while(playable(v)>=0){
                         check(++actions<100,"Finite hand play");
-                        active.action("PLAY",v.revision(),0);v=active.revision(v.revision()+1);
+                        active.action("PLAY",v.revision(),playable(v));v=active.revision(v.revision()+1);
                     }
                     for(int i=0;i<v.market().size();i++){
-                        if(v.supplies()>=v.market().get(i).cost){
+                        if(v.coins()>=v.market().get(i).cost()&&v.market().get(i).copies()>0&&v.buys()>0){
                             active.action("BUY",v.revision(),i);v=active.revision(v.revision()+1);bought=true;break;
                         }
                     }
+                    if(v.buys()>0&&v.basics().get(0).copies()>0){active.action("BASIC",v.revision(),0);v=active.revision(v.revision()+1);bought=true;}
                     active.action("END",v.revision(),0);v=active.revision(v.revision()+1);
                     check(++turnCount<=Game.MAX_ROUNDS*2,"Finite game");
                 }
                 check(bought,"Purchase executed");check(v.phase()==Game.Phase.FINISHED,"Game finished");
-                check(v.message().contains("renown"),"Final ranking broadcast");
+                check(v.message().contains("points")&&v.players().stream().allMatch(p->p.score()>=0),"Final ranking broadcast");
                 System.out.println("PASS: two-player TCP game, room join/leave, start permission, turn validation, stale command, purchase, scoring and finish");
+            }
+        }
+        // A high-income fixture isolates scoring and explicit legal purchase validation.
+        String source=Files.readString(Path.of("app/src/main/assets/cards.json"));
+        CardCatalog rich=CardCatalog.parse(source.replace("\"coins\": 1","\"coins\": 8"));
+        Game scoreGame=new Game(rich,new Random(17));
+        int sa=scoreGame.join("A",true),sb=scoreGame.join("B",false);scoreGame.start(sa);
+        scoreGame.play(sa,currency(scoreGame.view(sa)));
+        scoreGame.buyBasic(sa,5);
+        check(scoreGame.view(sa).players().get(0).score()==8,"Six-point holding increases total score immediately");
+        check(scoreGame.view(sb).players().get(0).score()==-1,"Purchased holding does not expose private score");
+
+        // Advanced inspection fixture through the actual network protocol.
+        String choiceSource=source.replaceFirst("\"coins\": 1\\s*}", "\"coins\": 1}, {\"effect\":\"inspectAndReorder\",\"look\":2,\"maxDiscard\":1}");
+        CardCatalog choiceCatalog=CardCatalog.parse(choiceSource);
+        try(RoomServer server=new RoomServer(choiceCatalog);Probe host=new Probe(server.port(),"Host",server.hostToken(),choiceCatalog)){
+            host.waitFor(v->v.players().size()==1);
+            try(Probe guest=new Probe(server.port(),"Guest","",choiceCatalog)){
+                Game.View h=host.waitFor(v->v.players().size()==2);guest.waitFor(v->v.players().size()==2);
+                host.action("START",h.revision(),0);h=host.waitFor(v->v.phase()==Game.Phase.PLAYING);
+                guest.waitFor(v->v.phase()==Game.Phase.PLAYING);
+                host.action("PLAY",h.revision(),currency(h));
+                h=host.waitFor(v->v.choice()!=null);Game.View g=guest.revision(h.revision());
+                check(h.revealed().size()==2&&g.revealed().isEmpty()&&g.choice()==null&&g.choosing()==h.you(),"Private inspection and choice routing");
+                guest.client.choose(g.revision(),h.choice().id(),List.of());check(guest.error().contains("matching choice"),"Wrong choice owner rejected");
+                host.action("END",h.revision(),0);check(host.error().contains("pending choice"),"Turn locked while choice pending");
+                host.client.choose(h.revision(),h.choice().id(),List.of());
+                h=host.waitFor(v->v.choice()!=null&&v.choice().ordered());
+                List<String> order=h.choice().options().stream().map(RulesEngine.Option::id).toList();
+                host.client.choose(h.revision(),h.choice().id(),order);
+                h=host.waitFor(v->v.choosing()==0);check(h.choice()==null,"Choice continuation completed across TCP");
+                System.out.println("PASS: basic score and private inspection, ordered choice, owner validation and resumed play");
             }
         }
         try(RoomServer server=new RoomServer(catalog);Probe host=new Probe(server.port(),"Host",server.hostToken())){

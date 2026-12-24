@@ -20,7 +20,7 @@ The Android app reads `app/src/main/assets/cards.json`. Cards have stable local 
 }
 ```
 
-This example is original, and can be loaded by the advanced kernel. It is not in the original rotating-market catalog, whose existing rules use only immediate bonuses. JSON is data; a Java handler is responsible for actual game logic. Card-specific behavior should be composed from the primitives in Java and registered by name, rather than adding a JSON expression language.
+This example is original, and can be loaded by the advanced kernel. It is not in the active rotating-market catalog, which uses immediate bonuses and fixed scoring. JSON is data; a Java handler is responsible for actual game logic. Card-specific behavior should be composed from the primitives in Java and registered by name, rather than adding a JSON expression language.
 
 ## Built-in play effect handlers
 
@@ -68,9 +68,9 @@ End-game scoring supports fixed, pointsPerOwned, pointsPerDistinctName, and poin
 
 ## Current integration and boundaries
 
-- The existing Android UI/LAN game uses the compact bundled catalog with immediate bonuses. Clients negotiate protocol WAYFARER/2 and the catalog SHA-256 fingerprint before joining, and snapshots encode stable card IDs rather than enum names.
-- The advanced kernel is a pure Java module with an authoritative in-memory state, resumable choices, explicit reveal audiences and event hooks. Its tests use original fixtures. It is not yet connected to the Android choice UI or the LAN wire protocol. Do not transmit reveal records or pending choices to unintended players.
+- The Android/LAN game uses the compact bundled catalog with immediate bonuses and fixed scoring. Clients negotiate protocol WAYFARER/3 and the catalog SHA-256 fingerprint before joining. Snapshots encode stable card IDs, effective pile costs, remaining supply, turn budget, and each recipient’s hand and choice state.
+- The advanced kernel is a pure Java module with an authoritative in-memory state, resumable choices, explicit reveal audiences and event hooks. Game now delegates to it. The choice panel sends a choice ID, selected option IDs (in selection order), and revision; Game and RulesEngine validate the owner and selection. Other players only receive the choosing player ID. Reveal records are filtered by viewer, and the latest reveal batch is included in the recipient’s snapshot.
 - This is a broad toolbox for future original or user-designed card rules, not a card-by-card compatibility certification for any published game. Specific timing, replacement effects, unusual cost/turn restrictions, interactions, and exact ruleset policies need to be installed and tested as Java handlers. The existing compact card loader validates structure and IDs; the advanced engine validates handler names, and handlers check parameter types when executed.
-- Next: expose the advanced state as personalized network snapshots, add a choice command carrying choice ID and selected option IDs, drive a native choice UI, build the turn/ruleset policy around the kernel, and run complete LAN integration tests.
+- JVM tests cover the integrated expedition, holding scores, and private ordered choices over TCP. The active catalog still has only simple immediate bonuses and fixed scoring; advanced choices are tested with an original inspection fixture. Actual Android layout, device LAN tests and a full APK build remain open.
 
 Run `tests/run.ps1` with JDK 17 (or `tests/run.sh` on Linux/macOS). The rule tests cover attack/reaction windows, choice authorization, temporary cost changes, gains and buy triggers, tokens, scoring, private reveal, ordered deck moves, trash recovery, repeated plays, reveal-until and delayed return, additional turns, and custom handlers.

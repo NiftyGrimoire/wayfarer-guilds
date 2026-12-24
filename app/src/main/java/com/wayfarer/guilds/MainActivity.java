@@ -19,6 +19,7 @@ import com.wayfarer.guilds.core.Card;
 import com.wayfarer.guilds.core.CardCatalog;
 import java.io.InputStream;
 import com.wayfarer.guilds.core.Game;
+import com.wayfarer.guilds.core.RulesEngine;
 import com.wayfarer.guilds.net.RoomClient;
 import com.wayfarer.guilds.net.RoomServer;
 import com.wayfarer.guilds.net.Wire;
@@ -141,7 +142,7 @@ public final class MainActivity extends Activity {
         LinearLayout p=panel(body); add(p,text("2-4 players",18,INK,true)); gap(p,8);
         add(p,text("Connect phones to the same Wi-Fi or hotspot. One phone hosts the room; no online account or cloud server is needed.",15,MUTED,false));
         section("How to play");
-        add(body,text("Play cards to generate supplies and insight. Spend supplies in the rotating market to recruit cards into your deck. Every three insight becomes one renown at the end of your turn. The expedition finishes after ten rounds or at the end of a round once a guild reaches 25 renown.",15,MUTED,false));
+        add(body,text("Each turn, play currency cards freely and spend up to two actions on guild cards. Use coins for up to two purchases, from permanent basic piles or the rotating guild market. Every three insight becomes one renown at turn end. After ten rounds, or a round in which a guild reaches 25 renown, add points from holdings to renown to determine the winner.",15,MUTED,false));
     }
     private void waiting(String message) {
         screen(false); title("Connecting",message);
@@ -215,7 +216,8 @@ public final class MainActivity extends Activity {
         client=new RoomClient(catalog,new RoomClient.Listener() {
             @Override public void onState(Game.View next) {runOnUiThread(()->{
                 if(id!=generation)return;
-                boolean preserve=state!=null && state.phase()==next.phase() && state.turn()==next.turn();
+                boolean newChoice=next.choice()!=null&&(state==null||state.choice()==null||state.choice().id()!=next.choice().id());
+                boolean preserve=!newChoice&&state!=null&&state.phase()==next.phase()&&state.turn()==next.turn();
                 boolean first=state==null; state=next;
                 if(first&&server!=null) advertise();
                 if(state.phase()!=Game.Phase.LOBBY) stopAdvertising();
@@ -321,33 +323,72 @@ public final class MainActivity extends Activity {
 
     private void renderState(boolean preserve) {
         if(state==null)return;
-        Game.View v=state; screen(preserve);
+        Game.View v=state;screen(preserve);
         if(v.phase()==Game.Phase.LOBBY){lobby(v);return;}
         if(v.phase()==Game.Phase.FINISHED||v.phase()==Game.Phase.ABORTED){
             title(v.phase()==Game.Phase.FINISHED?"Expedition complete":"Expedition ended",v.message());
-            scoreboard(v); gap(body,16); actionButton("Return to main menu",true,()->{cleanup();home("");});return;
+            scoreboard(v);gap(body,16);actionButton("Return to main menu",true,()->{cleanup();home("");});return;
         }
-        boolean active=v.turn()==v.you();
-        title("Round "+v.round()+" / "+Game.MAX_ROUNDS,active?"Your turn":nameFor(v,v.turn())+"'s turn");
-        scoreboard(v);
-        gap(body,12);
+        boolean active=v.turn()==v.you(),ready=active&&v.choosing()==0;
+        title("Expedition · Round "+v.round()+" / "+Game.MAX_ROUNDS,active?"Your turn":nameFor(v,v.turn())+"'s turn");
         LinearLayout stats=row();
-        stat(stats,"SUPPLIES",String.valueOf(v.supplies()),GOLD); stat(stats,"INSIGHT",String.valueOf(v.insight()),GREEN);
-        stat(stats,"TURN",active?"You":"Other",INK); add(body,stats);
-        gap(body,8); add(body,text(v.message(),13,MUTED,false));
-        section("Your hand");
-        if(v.hand().isEmpty()) add(body,text("No cards left in hand.",14,MUTED,false));
-        else cardGrid(v.hand(),false,active,v);
-        section("Market");
-        add(body,text(active?"Recruit cards with your supplies.":"Shared market",13,MUTED,false)); gap(body,9);
-        cardGrid(v.market(),true,active,v);
-        if(!v.played().isEmpty()){
-            section("Played this turn");
-            StringJoiner sj=new StringJoiner(" � ");for(Card c:v.played())sj.add(c.title); add(body,text(sj.toString(),14,MUTED,false));
+        stat(stats,"COINS",String.valueOf(v.coins()),GOLD);stat(stats,"INSIGHT",String.valueOf(v.insight()),GREEN);
+        add(body,stats);gap(body,6);
+        LinearLayout limits=row();stat(limits,"ACTIONS",String.valueOf(v.actions()),INK);stat(limits,"PURCHASES",String.valueOf(v.buys()),INK);add(body,limits);
+        gap(body,8);add(body,text(v.message(),13,MUTED,false));
+        if(v.choice()!=null)choicePanel(v);
+        else if(v.choosing()!=0)notice("Waiting for "+nameFor(v,v.choosing())+" to resolve a choice.");
+        if(!v.revealed().isEmpty()){
+            section("Revealed cards");
+            LinearLayout reveal=panel(body);for(Card c:v.revealed())add(reveal,text(c.title+" — "+c.effect,14,INK,false));
         }
-        gap(body,18);
-        if(active)actionButton("End turn � +"+(v.insight()/3)+" renown",true,()->send("END",v.revision(),0));
-        actionButton("Leave expedition",false,this::confirmExit);
+        section("Your hand · "+v.hand().size());
+        if(v.hand().isEmpty())add(body,text("No cards in hand.",14,MUTED,false));
+        else handGrid(v,ready);
+        if(active){
+            gap(body,4);
+            Button end=button("End turn · +"+(v.insight()/3)+" renown",true,()->send("END",v.revision(),0));
+            end.setEnabled(ready);end.setAlpha(ready?1f:.45f);add(body,end);
+        }
+        if(!v.played().isEmpty()){
+            section("In play");
+            StringJoiner sj=new StringJoiner(" · ");for(Card c:v.played())sj.add(c.title);add(body,text(sj.toString(),14,MUTED,false));
+        }
+        section("Basic supply");
+        pileGrid(v.basics(),"BASIC",v,ready);
+        section("Guild market");
+        pileGrid(v.market(),"BUY",v,ready);
+        section("Expedition standings");scoreboard(v);
+        gap(body,15);actionButton("Leave expedition",false,this::confirmExit);
+    }
+    private void choicePanel(Game.View v){
+        RulesEngine.Choice c=v.choice();
+        section("Resolve effect");
+        LinearLayout p=panel(body);add(p,text(c.prompt(),18,INK,true));gap(p,6);
+        add(p,text((c.min()==c.max()?"Select "+c.min():"Select "+c.min()+"–"+c.max())+
+                (c.ordered()?"; tap in the required order.":"."),14,MUTED,false));
+        ArrayList<String> selected=new ArrayList<>();
+        ArrayList<Button> options=new ArrayList<>();
+        Button confirm=button("Confirm selection",true,()->{
+            if(client!=null)client.choose(v.revision(),c.id(),selected);
+        });
+        Runnable update=()->{
+            for(int i=0;i<options.size();i++){
+                RulesEngine.Option option=c.options().get(i);Button b=options.get(i);int pos=selected.indexOf(option.id());
+                b.setText((pos>=0?(c.ordered()?(pos+1)+". ":"✓ "):"")+option.label());
+                b.setBackgroundTintList(ColorStateList.valueOf(pos>=0?0xFF46685E:PANEL));
+                b.setEnabled(pos>=0||selected.size()<c.max());b.setAlpha(b.isEnabled()?1f:.45f);
+            }
+            boolean ok=selected.size()>=c.min()&&selected.size()<=c.max();
+            confirm.setEnabled(ok);confirm.setAlpha(ok?1f:.45f);
+        };
+        for(RulesEngine.Option o:c.options()){
+            Button b=button(o.label(),false,()->{
+                if(!selected.remove(o.id())&&selected.size()<c.max())selected.add(o.id());update.run();
+            });
+            options.add(b);gap(p,6);add(p,b);
+        }
+        gap(p,12);add(p,confirm);update.run();
     }
     private void lobby(Game.View v) {
         title("Expedition lobby",v.players().size()+" / "+Game.MAX_PLAYERS+" players connected");
@@ -372,10 +413,10 @@ public final class MainActivity extends Activity {
             LinearLayout r=row();r.setBackground(shape(p.id()==v.turn()?CARD:PANEL,p.id()==v.turn()?GOLD:EDGE,12));
             r.setPadding(dp(12),dp(11),dp(12),dp(11));
             LinearLayout left=column();
-            add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()?" � Host":""),15,INK,true));
-            if(v.phase()!=Game.Phase.LOBBY)add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));
+            add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()?" · Host":""),15,INK,true));
+            if(v.phase()!=Game.Phase.LOBBY){add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));if(p.score()>=0)add(left,text(p.renown()+" renown + "+(p.score()-p.renown())+" holding points",12,MUTED,false));}
             r.addView(left,new LinearLayout.LayoutParams(0,-2,1f));
-            if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.renown()+" RP");
+            if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.score()>=0?p.score()+" pts":p.renown()+" renown");
             add(body,r);gap(body,5);
         }
     }
@@ -385,23 +426,55 @@ public final class MainActivity extends Activity {
         add(p,text(name,10,MUTED,true));gap(p,4);add(p,text(value,22,color,true));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(0,0,dp(6),0);row.addView(p,lp);
     }
-    private void cardGrid(List<Card> cards,boolean market,boolean active,Game.View v) {
-        if(cards.isEmpty()){add(body,text("The market is empty.",14,MUTED,false));return;}
-        for(int i=0;i<cards.size();i+=2){
+    private int cardColumns(boolean basic){
+        int width=getResources().getConfiguration().screenWidthDp;
+        return width>=760?4:width>=560?3:basic&&width>=420?3:2;
+    }
+    private void handGrid(Game.View v,boolean ready){
+        int columns=cardColumns(false);
+        for(int i=0;i<v.hand().size();i+=columns){
             LinearLayout r=row();r.setGravity(Gravity.TOP);add(body,r);
-            for(int j=i;j<Math.min(i+2,cards.size());j++){
-                final int index=j;Card c=cards.get(j);
-                LinearLayout tile=column();tile.setBackground(shape(CARD,EDGE,12));tile.setPadding(dp(12),dp(12),dp(12),dp(12));
-                add(tile,text(market?c.cost+" SUPPLIES":"IN HAND",11,GOLD,true));gap(tile,7);
-                TextView name=text(c.title,17,INK,true);name.setMinHeight(dp(44));add(tile,name);
-                TextView effect=text(c.effect,13,MUTED,false);effect.setMinHeight(dp(38));add(tile,effect);gap(tile,9);
-                boolean enabled=active&&(!market||v.supplies()>=c.cost);
-                Button b=button(market?"Recruit":"Play",enabled,()->send(market?"BUY":"PLAY",v.revision(),index));
-                b.setEnabled(enabled);b.setAlpha(enabled?1f:.45f);add(tile,b);
-                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);lp.setMargins(0,0,dp(6),dp(8));r.addView(tile,lp);
+            for(int j=i;j<Math.min(i+columns,v.hand().size());j++){
+                final int index=j;Card c=v.hand().get(j);
+                boolean enabled=ready&&Game.canPlay(c,v.actions());
+                addCard(r,c,"",c.types.contains("score")?"Holding":c.types.contains("currency")?"Play coin":"Play action",
+                        enabled,()->send("PLAY",v.revision(),index));
             }
-            if(i+1==cards.size())r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1f));
+            fillRow(r,columns,Math.min(columns,v.hand().size()-i));
         }
+    }
+    private void pileGrid(List<Game.Pile> piles,String command,Game.View v,boolean ready){
+        if(piles.isEmpty()){add(body,text("No offers remain.",14,MUTED,false));return;}
+        int columns=cardColumns(command.equals("BASIC"));
+        for(int i=0;i<piles.size();i+=columns){
+            LinearLayout r=row();r.setGravity(Gravity.TOP);add(body,r);
+            for(int j=i;j<Math.min(i+columns,piles.size());j++){
+                final int index=j;Game.Pile p=piles.get(j);
+                boolean enabled=ready&&v.buys()>0&&p.copies()>0&&v.coins()>=p.cost();
+                addCard(r,p.card(),p.cost()+" coin"+(p.cost()==1?"":"s")+" · "+p.copies()+" left",
+                        p.copies()==0?"Sold out":"Acquire",enabled,()->send(command,v.revision(),index));
+            }
+            fillRow(r,columns,Math.min(columns,piles.size()-i));
+        }
+    }
+    private String cardType(Card c){
+        if(c.types.contains("currency"))return "CURRENCY";
+        if(c.types.contains("score"))return "HOLDING";
+        return "GUILD ACTION";
+    }
+    private void fillRow(LinearLayout r,int columns,int filled){
+        for(int i=filled;i<columns;i++)r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1f));
+    }
+    private void addCard(LinearLayout r,Card c,String detail,String action,boolean enabled,Runnable click){
+        boolean currency=c.types.contains("currency"),holding=c.types.contains("score");
+        int accent=currency?0xFFEBCB8B:holding?0xFFB7C9F2:0xFFA8D7B7;
+        int surface=currency?0xFF413A2D:holding?0xFF343A50:CARD;
+        LinearLayout tile=column();tile.setBackground(shape(surface,accent,12));tile.setPadding(dp(11),dp(10),dp(11),dp(10));
+        add(tile,text(cardType(c),10,accent,true));if(!detail.isEmpty()){gap(tile,3);add(tile,text(detail,12,INK,true));}gap(tile,8);
+        TextView name=text(c.title,17,INK,true);name.setTypeface(Typeface.SERIF,Typeface.BOLD);name.setMinHeight(dp(44));add(tile,name);
+        TextView effect=text(c.effect,13,INK,false);effect.setMinHeight(dp(52));add(tile,effect);gap(tile,6);
+        Button b=button(action,enabled,click);b.setEnabled(enabled);b.setAlpha(enabled?1f:.5f);add(tile,b);
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);lp.setMargins(0,0,dp(6),dp(8));r.addView(tile,lp);
     }
     private void send(String command,long revision,int index) {if(client!=null)client.action(command,revision,index);}
     private void confirmExit() {

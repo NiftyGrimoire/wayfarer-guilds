@@ -37,7 +37,7 @@ public final class RulesTest {
     }
     public static void main(String[] args)throws Exception{
         CardCatalog real;try(InputStream data=Files.newInputStream(Path.of("app/src/main/assets/cards.json"))){real=CardCatalog.load(data);}
-        check(real.cards().size()==10,"Migrated original catalog");
+        check(real.cards().size()==15,"Original guild catalog plus five new basic definitions");
         check(real.byId("provision-pack").starterCopies==6,"Starter count retained");
         rejects(()->CardCatalog.parse(FIXTURE.replace("\"id\":\"ward\"","\"id\":\"ember\"")),"Duplicate IDs accepted");
         rejects(()->CardCatalog.parse(FIXTURE.replace("\"schemaVersion\":1","\"schemaVersion\":1,\"schemaVersion\":1")),"Duplicate keys accepted");
