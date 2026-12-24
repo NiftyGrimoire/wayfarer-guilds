@@ -7,14 +7,16 @@ import java.util.concurrent.*;
 
 /** One host phone owns the game; every player (including host) uses the same protocol. */
 public final class RoomServer implements AutoCloseable {
-    private final Game game=new Game();
+    private final Game game;
+    private final CardCatalog catalog;
     private final ServerSocket socket;
     private final String hostToken=UUID.randomUUID().toString();
     private final Map<Integer,Peer> peers=new LinkedHashMap<>();
     private final Set<Socket> connections=ConcurrentHashMap.newKeySet();
     private final ExecutorService workers=Executors.newFixedThreadPool(8);
     private volatile boolean closed;
-    public RoomServer() throws IOException {
+    public RoomServer(CardCatalog catalog) throws IOException {
+        this.catalog=Objects.requireNonNull(catalog);game=new Game(catalog);
         socket=new ServerSocket();
         socket.setReuseAddress(true);
         try { socket.bind(new InetSocketAddress(Wire.DEFAULT_PORT)); }
@@ -43,6 +45,7 @@ public final class RoomServer implements AutoCloseable {
             DataInputStream in=new DataInputStream(new BufferedInputStream(s.getInputStream()));
             DataOutputStream out=new DataOutputStream(new BufferedOutputStream(s.getOutputStream()));
             if(!Wire.VERSION.equals(in.readUTF())) { Wire.error(out,"Incompatible game version."); return; }
+            if(!catalog.fingerprint().equals(in.readUTF())) { Wire.error(out,"Different card catalog. Install the same build."); return; }
             String name=in.readUTF(), token=in.readUTF();
             boolean host=hostToken.equals(token)&&s.getInetAddress().isLoopbackAddress();
             peer=new Peer(s,out);

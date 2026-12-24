@@ -1,5 +1,6 @@
 package com.wayfarer.guilds.net;
 import com.wayfarer.guilds.core.Game;
+import com.wayfarer.guilds.core.CardCatalog;
 import java.io.*;
 import java.net.*;
 import java.util.concurrent.*;
@@ -12,10 +13,11 @@ public final class RoomClient implements AutoCloseable {
     }
     private final Socket socket=new Socket();
     private final Listener listener;
+    private final CardCatalog catalog;
     private final ExecutorService writer=Executors.newSingleThreadExecutor();
     private DataOutputStream out;
     private volatile boolean closed;
-    public RoomClient(Listener listener) { this.listener=listener; }
+    public RoomClient(CardCatalog catalog,Listener listener) { this.catalog=catalog;this.listener=listener; }
     public void connect(InetAddress address,int port,String name,String token) {
         Thread thread=new Thread(()->{
             try {
@@ -24,13 +26,13 @@ public final class RoomClient implements AutoCloseable {
                 synchronized(this) {
                     if(closed) return;
                     out=new DataOutputStream(new BufferedOutputStream(socket.getOutputStream()));
-                    out.writeUTF(Wire.VERSION); out.writeUTF(name); out.writeUTF(token); out.flush();
+                    out.writeUTF(Wire.VERSION); out.writeUTF(catalog.fingerprint()); out.writeUTF(name); out.writeUTF(token); out.flush();
                 }
                 socket.setSoTimeout(10000);
                 while(!closed) {
                     switch(in.readUTF()) {
                         case "STATE":
-                            Game.View v=Wire.readState(in); socket.setSoTimeout(0); listener.onState(v); break;
+                            Game.View v=Wire.readState(in,catalog); socket.setSoTimeout(0); listener.onState(v); break;
                         case "ERROR":
                             String reason=in.readUTF(); listener.onError(reason); break;
                         default: throw new IOException("Invalid server message.");

@@ -1,0 +1,174 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "wayfarer-guilds",
+  "cards": [
+    {
+      "id": "provision-pack",
+      "name": "Provision Pack",
+      "cost": 0,
+      "types": [
+        "equipment"
+      ],
+      "starterCopies": 6,
+      "description": "1 supply",
+      "play": [
+        {
+          "effect": "bonus",
+          "supplies": 1
+        }
+      ]
+    },
+    {
+      "id": "trail-journal",
+      "name": "Trail Journal",
+      "cost": 0,
+      "types": [
+        "knowledge"
+      ],
+      "starterCopies": 3,
+      "description": "1 insight",
+      "play": [
+        {
+          "effect": "bonus",
+          "insight": 1
+        }
+      ]
+    },
+    {
+      "id": "ridge-scout",
+      "name": "Ridge Scout",
+      "cost": 0,
+      "types": [
+        "ally"
+      ],
+      "starterCopies": 1,
+      "description": "Draw 1",
+      "play": [
+        {
+          "effect": "bonus",
+          "cards": 1
+        }
+      ]
+    },
+    {
+      "id": "forager",
+      "name": "Forager",
+      "cost": 2,
+      "types": [
+        "ally"
+      ],
+      "marketCopies": 7,
+      "description": "2 supplies",
+      "play": [
+        {
+          "effect": "bonus",
+          "supplies": 2
+        }
+      ]
+    },
+    {
+      "id": "cartographer",
+      "name": "Cartographer",
+      "cost": 3,
+      "types": [
+        "ally",
+        "knowledge"
+      ],
+      "marketCopies": 7,
+      "description": "2 insight; draw 1",
+      "play": [
+        {
+          "effect": "bonus",
+          "insight": 2,
+          "cards": 1
+        }
+      ]
+    },
+    {
+      "id": "caravan-trader",
+      "name": "Caravan Trader",
+      "cost": 4,
+      "types": [
+        "ally"
+      ],
+      "marketCopies": 7,
+      "description": "3 supplies",
+      "play": [
+        {
+          "effect": "bonus",
+          "supplies": 3
+        }
+      ]
+    },
+    {
+      "id": "archive-keeper",
+      "name": "Archive Keeper",
+      "cost": 4,
+      "types": [
+        "ally",
+        "knowledge"
+      ],
+      "marketCopies": 7,
+      "description": "3 insight",
+      "play": [
+        {
+          "effect": "bonus",
+          "insight": 3
+        }
+      ]
+    },
+    {
+      "id": "frontier-envoy",
+      "name": "Frontier Envoy",
+      "cost": 5,
+      "types": [
+        "ally"
+      ],
+      "marketCopies": 7,
+      "description": "1 supply; 1 insight; 2 renown",
+      "play": [
+        {
+          "effect": "bonus",
+          "supplies": 1,
+          "insight": 1,
+          "renown": 2
+        }
+      ]
+    },
+    {
+      "id": "mountain-guide",
+      "name": "Mountain Guide",
+      "cost": 5,
+      "types": [
+        "ally"
+      ],
+      "marketCopies": 7,
+      "description": "1 supply; draw 2",
+      "play": [
+        {
+          "effect": "bonus",
+          "supplies": 1,
+          "cards": 2
+        }
+      ]
+    },
+    {
+      "id": "guild-chronicler",
+      "name": "Guild Chronicler",
+      "cost": 6,
+      "types": [
+        "ally",
+        "knowledge"
+      ],
+      "marketCopies": 7,
+      "description": "2 insight; 3 renown",
+      "play": [
+        {
+          "effect": "bonus",
+          "insight": 2,
+          "renown": 3
+        }
+      ]
+    }
+  ]
+}

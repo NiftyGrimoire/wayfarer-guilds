@@ -1,4 +1,4 @@
-# Wayfarer Guilds — LAN deck-building prototype
+# Wayfarer Guilds - LAN deck-building prototype
 
 A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. The included card catalog, names, and game rules are original demonstration content, not a Dominion implementation or licensed release. No third-party artwork is included.
 
@@ -12,7 +12,7 @@ A native Android multiplayer project intended to establish reusable LAN infrastr
 
 ## Play over LAN
 
-1. Install the same build on 2–4 Android phones or tablets.
+1. Install the same build on 2-4 Android phones or tablets.
 2. Connect all devices to the same Wi-Fi or hotspot; no internet server or account is needed.
 3. On one device, enter a name and tap **Host an expedition**.
 4. Other devices select **Join an expedition** and tap the discovered room. If discovery fails, enter the exact address and port from the host lobby.
@@ -22,12 +22,12 @@ Some guest networks isolate clients and block local connections; try a private n
 
 ## Architecture
 
-- `core/Card.java` — original demonstration card catalog and effects.
-- `core/Game.java` — authoritative rules, turn checks, legal actions, deck state, and player-specific views. No Android dependencies.
-- `net/Wire.java` — versioned, bounded, explicitly encoded protocol (no Java object deserialization).
-- `net/RoomServer.java` — local TCP server, room lifecycle, validation, private snapshots, and stale-action rejection.
-- `net/RoomClient.java` — TCP connection and asynchronous state/action transport.
-- `MainActivity.java` — native menus, NSD room discovery/registration, lobby, market, hand, scoreboard, and manual IP connection.
+- `core/Card.java` - immutable card definitions; CardCatalog reads the bundled compact JSON catalog.
+- `core/Game.java` - authoritative rules, turn checks, legal actions, deck state, and player-specific views. No Android dependencies.
+- `net/Wire.java` - versioned, bounded, explicitly encoded protocol (no Java object deserialization).
+- `net/RoomServer.java` - local TCP server, room lifecycle, validation, private snapshots, and stale-action rejection.
+- `net/RoomClient.java` - TCP connection and asynchronous state/action transport.
+- `MainActivity.java` - native menus, NSD room discovery/registration, lobby, market, hand, scoreboard, and manual IP connection.
 
 The server is authoritative. Clients send commands with a state revision and the server sends a personalized snapshot to each player. An opponent's hand contents, draw pile order, and hidden market deck are never included in a player's view.
 
@@ -41,5 +41,9 @@ The JVM tests passed in both the original development workspace and on Windows w
 
 - Build the debug APK and test on two or more physical Android devices.
 - Add resumable sessions and host migration or explicit recovery.
-- Add structured, extensible card effects and ruleset definitions with their own validation tests.
+- Connect the advanced rule kernel and resumable choice system to LAN snapshots and the Android UI. See [effect and catalog reference](docs/effects.md).
 - Add match history, optional room PINs, and stronger transport security if needed.
+
+## Advanced card rules foundation
+
+The card catalog is now data-driven. The original rotating-market mode remains playable, and peers must have matching catalog fingerprints (protocol v2). A pure Java advanced rules kernel provides reusable effect handlers, physical instance IDs, choice continuation, triggers and delayed effects; see [docs/effects.md](docs/effects.md) for supported operations and integration limitations.

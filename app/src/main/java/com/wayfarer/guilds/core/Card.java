@@ -1,23 +1,24 @@
 package com.wayfarer.guilds.core;
+import java.util.*;
 
-/** Original card catalog: all effects resolve immediately when played. */
-public enum Card {
-    PACK("Provision Pack", 0, 1,0,0,0, "1 supply"),
-    NOTE("Trail Journal", 0, 0,1,0,0, "1 insight"),
-    SCOUT("Ridge Scout", 0, 0,0,1,0, "Draw 1"),
-    FORAGER("Forager", 2, 2,0,0,0, "2 supplies"),
-    CARTOGRAPHER("Cartographer", 3, 0,2,1,0, "2 insight · draw 1"),
-    TRADER("Caravan Trader", 4, 3,0,0,0, "3 supplies"),
-    ARCHIVIST("Archive Keeper", 4, 0,3,0,0, "3 insight"),
-    ENVOY("Frontier Envoy", 5, 1,1,0,2, "1 supply · 1 insight · 2 renown"),
-    GUIDE("Mountain Guide", 5, 1,0,2,0, "1 supply · draw 2"),
-    CHRONICLER("Guild Chronicler", 6, 0,2,0,3, "2 insight · 3 renown");
-
-    public final String title, effect;
-    public final int cost, supplies, insight, draw, renown;
-    Card(String title,int cost,int supplies,int insight,int draw,int renown,String effect) {
-        this.title=title; this.cost=cost; this.supplies=supplies; this.insight=insight;
-        this.draw=draw; this.renown=renown; this.effect=effect;
+/** Immutable definition. Physical cards are separate instances in the advanced rules engine. */
+public final class Card {
+    public final String id,title,effect;
+    public final int cost,starterCopies,marketCopies;
+    public final Set<String> types;
+    public final List<EffectSpec> onPlay;
+    public final List<Trigger> triggers;
+    public final EffectSpec score;
+    public record Trigger(String event,String timing,String zone,String scope,boolean optional,List<EffectSpec> effects) {
+        public Trigger { effects=Collections.unmodifiableList(new ArrayList<>(effects)); }
     }
-    public boolean isMarket() { return cost > 0; }
+    Card(String id,String title,int cost,int starterCopies,int marketCopies,Set<String> types,
+         String effect,List<EffectSpec> onPlay,List<Trigger> triggers,EffectSpec score) {
+        this.id=id;this.title=title;this.cost=cost;this.starterCopies=starterCopies;this.marketCopies=marketCopies;
+        this.types=Collections.unmodifiableSet(new LinkedHashSet<>(types));this.effect=effect;
+        this.onPlay=Collections.unmodifiableList(new ArrayList<>(onPlay));
+        this.triggers=Collections.unmodifiableList(new ArrayList<>(triggers));this.score=score;
+    }
+    public boolean isMarket(){return marketCopies>0;}
+    @Override public String toString(){return title;}
 }

@@ -4,8 +4,10 @@ $out = Join-Path ([System.IO.Path]::GetTempPath()) ("wayfarer-test-" + [guid]::N
 try {
     New-Item -ItemType Directory -Path $out | Out-Null
     $files = @(Get-ChildItem app/src/main/java/com/wayfarer/guilds/core,app/src/main/java/com/wayfarer/guilds/net -Recurse -Filter *.java | ForEach-Object FullName)
-    & javac --release 17 -d $out @files tests/SmokeTest.java
+    & javac --release 17 -d $out @files tests/SmokeTest.java tests/RulesTest.java
     if ($LASTEXITCODE -ne 0) { throw "Compilation failed" }
+    & java -cp $out RulesTest
+    if ($LASTEXITCODE -ne 0) { throw "Rules tests failed" }
     & java -cp $out SmokeTest
     if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
 } finally {

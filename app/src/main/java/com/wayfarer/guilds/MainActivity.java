@@ -16,6 +16,8 @@ import android.widget.*;
 import android.text.InputFilter;
 import android.text.InputType;
 import com.wayfarer.guilds.core.Card;
+import com.wayfarer.guilds.core.CardCatalog;
+import java.io.InputStream;
 import com.wayfarer.guilds.core.Game;
 import com.wayfarer.guilds.net.RoomClient;
 import com.wayfarer.guilds.net.RoomServer;
@@ -35,6 +37,7 @@ public final class MainActivity extends Activity {
     private NsdManager.DiscoveryListener discovery;
     private NsdManager.RegistrationListener registration;
     private final LinkedHashMap<String,NsdServiceInfo> rooms=new LinkedHashMap<>();
+    private CardCatalog catalog;
     private RoomServer server;
     private RoomClient client;
     private Game.View state;
@@ -47,6 +50,8 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         nsd=(NsdManager)getSystemService(Context.NSD_SERVICE);
         playerName=getPreferences(MODE_PRIVATE).getString("name","Explorer");
+        try(InputStream data=getAssets().open("cards.json")) { catalog=CardCatalog.load(data); }
+        catch(Exception e) { screen(false);title("Card catalog error","Install a valid build.");notice(e.getMessage());return; }
         home("");
     }
 
@@ -133,7 +138,7 @@ public final class MainActivity extends Activity {
         actionButton("Host an expedition",true,()->{if(updateName()) startHost();});
         actionButton("Join an expedition",false,()->{if(updateName()) joinScreen();});
         gap(body,15);
-        LinearLayout p=panel(body); add(p,text("2–4 players",18,INK,true)); gap(p,8);
+        LinearLayout p=panel(body); add(p,text("2-4 players",18,INK,true)); gap(p,8);
         add(p,text("Connect phones to the same Wi-Fi or hotspot. One phone hosts the room; no online account or cloud server is needed.",15,MUTED,false));
         section("How to play");
         add(body,text("Play cards to generate supplies and insight. Spend supplies in the rotating market to recruit cards into your deck. Every three insight becomes one renown at the end of your turn. The expedition finishes after ten rounds or at the end of a round once a guild reaches 25 renown.",15,MUTED,false));
@@ -144,7 +149,7 @@ public final class MainActivity extends Activity {
     }
     private void joinScreen() {
         screen(false); title("Find a room","Discover other expeditions on your local network.");
-        discoveryStatus=text("Searching…",14,MUTED,false); add(body,discoveryStatus); gap(body,10);
+        discoveryStatus=text("Searching.",14,MUTED,false); add(body,discoveryStatus); gap(body,10);
         roomsList=column(); add(body,roomsList);
         section("Join by address");
         add(body,text("Enter the address and port shown on the host's phone.",14,MUTED,false)); gap(body,8);
@@ -179,14 +184,14 @@ public final class MainActivity extends Activity {
     }
     private int parsePort(String s) {
         try {int p=Integer.parseInt(s); if(p<1||p>65535) throw new NumberFormatException(); return p;}
-        catch(NumberFormatException e) {throw new IllegalArgumentException("Enter a port from 1–65535.");}
+        catch(NumberFormatException e) {throw new IllegalArgumentException("Enter a port from 1-65535.");}
     }
 
     private void startHost() {
-        cleanup(); final int id=generation; waiting("Opening the room…");
+        cleanup(); final int id=generation; waiting("Opening the room.");
         new Thread(()->{
             try {
-                RoomServer opened=new RoomServer();
+                RoomServer opened=new RoomServer(catalog);
                 String address=localAddress(opened.port());
                 runOnUiThread(()->{
                     if(id!=generation){opened.close();return;}
@@ -197,7 +202,7 @@ public final class MainActivity extends Activity {
         },"open-room").start();
     }
     private void startJoin(String host,int port) {
-        cleanup(); final int id=generation; waiting("Connecting to "+host+":"+port+"…");
+        cleanup(); final int id=generation; waiting("Connecting to "+host+":"+port+".");
         new Thread(()->{
             try {InetAddress ip=InetAddress.getByName(host); runOnUiThread(()->{
                 if(id==generation) connect(id,ip,port,"");
@@ -207,7 +212,7 @@ public final class MainActivity extends Activity {
         },"resolve-room").start();
     }
     private void connect(int id,InetAddress address,int port,String token) {
-        client=new RoomClient(new RoomClient.Listener() {
+        client=new RoomClient(catalog,new RoomClient.Listener() {
             @Override public void onState(Game.View next) {runOnUiThread(()->{
                 if(id!=generation)return;
                 boolean preserve=state!=null && state.phase()==next.phase() && state.turn()==next.turn();
@@ -240,8 +245,8 @@ public final class MainActivity extends Activity {
                     else if(address.isSiteLocalAddress())fallback.add(value);
                 }
             }
-            if(!good.isEmpty())return String.join("  •  ",good);
-            if(!fallback.isEmpty())return String.join("  •  ",fallback);
+            if(!good.isEmpty())return String.join("    ",good);
+            if(!fallback.isEmpty())return String.join("    ",fallback);
         } catch(Exception ignored) {}
         return "Port "+port+" (connect to a Wi-Fi network for the IP address)";
     }
@@ -288,13 +293,13 @@ public final class MainActivity extends Activity {
         catch(RuntimeException e) {discoveryStatus.setText("Discovery unavailable. Enter the host address.");}
     }
     private void renderRooms() {
-        roomsList.removeAllViews(); discoveryStatus.setText(rooms.isEmpty()?"Searching for nearby hosts…":rooms.size()+" room(s) available");
+        roomsList.removeAllViews(); discoveryStatus.setText(rooms.isEmpty()?"Searching for nearby hosts.":rooms.size()+" room(s) available");
         for(NsdServiceInfo service:rooms.values()) {
             Button b=button(service.getServiceName(),false,()->resolve(service)); add(roomsList,b); gap(roomsList,8);
         }
     }
     private void resolve(NsdServiceInfo service) {
-        cleanup(); final int id=generation; waiting("Resolving "+service.getServiceName()+"…");
+        cleanup(); final int id=generation; waiting("Resolving "+service.getServiceName()+".");
         try {
             nsd.resolveService(service,new NsdManager.ResolveListener(){
                 public void onResolveFailed(NsdServiceInfo s,int error) {runOnUiThread(()->{
@@ -338,10 +343,10 @@ public final class MainActivity extends Activity {
         cardGrid(v.market(),true,active,v);
         if(!v.played().isEmpty()){
             section("Played this turn");
-            StringJoiner sj=new StringJoiner(" · ");for(Card c:v.played())sj.add(c.title); add(body,text(sj.toString(),14,MUTED,false));
+            StringJoiner sj=new StringJoiner(" � ");for(Card c:v.played())sj.add(c.title); add(body,text(sj.toString(),14,MUTED,false));
         }
         gap(body,18);
-        if(active)actionButton("End turn · +"+(v.insight()/3)+" renown",true,()->send("END",v.revision(),0));
+        if(active)actionButton("End turn � +"+(v.insight()/3)+" renown",true,()->send("END",v.revision(),0));
         actionButton("Leave expedition",false,this::confirmExit);
     }
     private void lobby(Game.View v) {
@@ -367,7 +372,7 @@ public final class MainActivity extends Activity {
             LinearLayout r=row();r.setBackground(shape(p.id()==v.turn()?CARD:PANEL,p.id()==v.turn()?GOLD:EDGE,12));
             r.setPadding(dp(12),dp(11),dp(12),dp(11));
             LinearLayout left=column();
-            add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()?" · Host":""),15,INK,true));
+            add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()?" � Host":""),15,INK,true));
             if(v.phase()!=Game.Phase.LOBBY)add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));
             r.addView(left,new LinearLayout.LayoutParams(0,-2,1f));
             if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.renown()+" RP");
