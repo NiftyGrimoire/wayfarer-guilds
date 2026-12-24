@@ -16,6 +16,8 @@ import android.widget.*;
 import android.text.InputFilter;
 import android.text.InputType;
 import com.wayfarer.guilds.core.Card;
+import com.wayfarer.guilds.core.CardCatalog;
+import java.io.InputStream;
 import com.wayfarer.guilds.core.Game;
 import com.wayfarer.guilds.net.RoomClient;
 import com.wayfarer.guilds.net.RoomServer;
@@ -35,6 +37,7 @@ public final class MainActivity extends Activity {
     private NsdManager.DiscoveryListener discovery;
     private NsdManager.RegistrationListener registration;
     private final LinkedHashMap<String,NsdServiceInfo> rooms=new LinkedHashMap<>();
+    private CardCatalog catalog;
     private RoomServer server;
     private RoomClient client;
     private Game.View state;
@@ -47,6 +50,8 @@ public final class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         nsd=(NsdManager)getSystemService(Context.NSD_SERVICE);
         playerName=getPreferences(MODE_PRIVATE).getString("name","Explorer");
+        try(InputStream data=getAssets().open("cards.json")) { catalog=CardCatalog.load(data); }
+        catch(Exception e) { screen(false);title("Card catalog error","Install a valid build.");notice(e.getMessage());return; }
         home("");
     }
 
@@ -186,7 +191,7 @@ public final class MainActivity extends Activity {
         cleanup(); final int id=generation; waiting("Opening the room…");
         new Thread(()->{
             try {
-                RoomServer opened=new RoomServer();
+                RoomServer opened=new RoomServer(catalog);
                 String address=localAddress(opened.port());
                 runOnUiThread(()->{
                     if(id!=generation){opened.close();return;}
@@ -207,7 +212,7 @@ public final class MainActivity extends Activity {
         },"resolve-room").start();
     }
     private void connect(int id,InetAddress address,int port,String token) {
-        client=new RoomClient(new RoomClient.Listener() {
+        client=new RoomClient(catalog,new RoomClient.Listener() {
             @Override public void onState(Game.View next) {runOnUiThread(()->{
                 if(id!=generation)return;
                 boolean preserve=state!=null && state.phase()==next.phase() && state.turn()==next.turn();

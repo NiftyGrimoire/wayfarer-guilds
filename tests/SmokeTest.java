@@ -1,19 +1,23 @@
 import com.wayfarer.guilds.core.*;
 import com.wayfarer.guilds.net.*;
 import java.net.*;
+import java.nio.file.*;
+import java.io.*;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Predicate;
 
 /** Runs without Android or third-party dependencies. */
 public class SmokeTest {
+    private static CardCatalog catalog;
     private static void check(boolean ok,String label){if(!ok)throw new AssertionError(label);}
     private static final class Probe implements RoomClient.Listener, AutoCloseable {
         final BlockingQueue<Game.View> updates=new LinkedBlockingQueue<>();
         final BlockingQueue<String> errors=new LinkedBlockingQueue<>();
-        final RoomClient client=new RoomClient(this);
+        final RoomClient client;
         Game.View latest;
-        Probe(int port,String name,String token){client.connect(InetAddress.getLoopbackAddress(),port,name,token);}
+        Probe(int port,String name,String token){this(port,name,token,catalog);}
+        Probe(int port,String name,String token,CardCatalog cards){client=new RoomClient(cards,this);client.connect(InetAddress.getLoopbackAddress(),port,name,token);}
         @Override public void onState(Game.View s){updates.add(s);}
         @Override public void onError(String e){errors.add(e);}
         @Override public void onClosed(String reason){}
@@ -31,8 +35,9 @@ public class SmokeTest {
         @Override public void close(){client.close();}
     }
     public static void main(String[] args)throws Exception{
+        try(InputStream in=Files.newInputStream(Path.of("app/src/main/assets/cards.json"))){catalog=CardCatalog.load(in);}
         // Pure rules validation, deterministic.
-        Game game=new Game(new Random(17));
+        Game game=new Game(catalog,new Random(17));
         int a=game.join("Alice",true), b=game.join("Bob",false);
         try{game.start(b);throw new AssertionError("Non-host started");}catch(IllegalArgumentException expected){}
         game.start(a);
@@ -42,9 +47,11 @@ public class SmokeTest {
         game.play(a,0);game.endTurn(a);check(game.view(a).turn()==b,"Turn advances");
 
         // Real TCP sessions with separate clients and server-side validation.
-        try(RoomServer server=new RoomServer();
+        try(RoomServer server=new RoomServer(catalog);
             Probe host=new Probe(server.port(),"Host",server.hostToken())){
             Game.View h=host.waitFor(v->v.players().size()==1);
+            String changed=Files.readString(Path.of("app/src/main/assets/cards.json")).replace("Provision Pack","Changed Pack");
+            try(Probe mismatch=new Probe(server.port(),"Mismatch","",CardCatalog.parse(changed))){check(mismatch.error().contains("Different card catalog"),"Mismatched catalog refused");}
             host.action("START",h.revision(),0);check(host.error().contains("at least"),"Minimum players");
             try(Probe guest=new Probe(server.port(),"Guest","");
                 ){
@@ -89,7 +96,7 @@ public class SmokeTest {
                 System.out.println("PASS: two-player TCP game, room join/leave, start permission, turn validation, stale command, purchase, scoring and finish");
             }
         }
-        try(RoomServer server=new RoomServer();Probe host=new Probe(server.port(),"Host",server.hostToken())){
+        try(RoomServer server=new RoomServer(catalog);Probe host=new Probe(server.port(),"Host",server.hostToken())){
             host.waitFor(v->v.players().size()==1);
             try(Probe p2=new Probe(server.port(),"Two","");Probe p3=new Probe(server.port(),"Three","");Probe p4=new Probe(server.port(),"Four","")){
                 Game.View h=host.waitFor(v->v.players().size()==4);

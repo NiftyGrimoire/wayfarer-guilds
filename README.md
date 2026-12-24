@@ -22,7 +22,7 @@ Some guest networks isolate clients and block local connections; try a private n
 
 ## Architecture
 
-- `core/Card.java` — original demonstration card catalog and effects.
+- `core/Card.java` — immutable card definitions; CardCatalog reads the bundled compact JSON catalog.
 - `core/Game.java` — authoritative rules, turn checks, legal actions, deck state, and player-specific views. No Android dependencies.
 - `net/Wire.java` — versioned, bounded, explicitly encoded protocol (no Java object deserialization).
 - `net/RoomServer.java` — local TCP server, room lifecycle, validation, private snapshots, and stale-action rejection.
@@ -41,5 +41,9 @@ The JVM tests passed in both the original development workspace and on Windows w
 
 - Build the debug APK and test on two or more physical Android devices.
 - Add resumable sessions and host migration or explicit recovery.
-- Add structured, extensible card effects and ruleset definitions with their own validation tests.
+- Connect the advanced rule kernel and resumable choice system to LAN snapshots and the Android UI. See [effect and catalog reference](docs/effects.md).
 - Add match history, optional room PINs, and stronger transport security if needed.
+
+## Advanced card rules foundation
+
+The card catalog is now data-driven. The original rotating-market mode remains playable, and peers must have matching catalog fingerprints (protocol v2). A pure Java advanced rules kernel provides reusable effect handlers, physical instance IDs, choice continuation, triggers and delayed effects; see [docs/effects.md](docs/effects.md) for supported operations and integration limitations.

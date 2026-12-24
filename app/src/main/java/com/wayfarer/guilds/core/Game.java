@@ -16,14 +16,27 @@ public final class Game {
         Player(int id,String name,boolean host) { this.id=id; this.name=name; this.host=host; }
     }
     private final Random rng;
+    private final CardCatalog catalog;
     private final ArrayList<Player> players=new ArrayList<>();
     private final ArrayList<Card> marketDeck=new ArrayList<>(), market=new ArrayList<>(), played=new ArrayList<>();
     private Phase phase=Phase.LOBBY;
     private long revision=0;
     private int nextId=1, current=0, round=1, supplies=0, insight=0;
     private String message="Waiting for the expedition.";
-    public Game() { this(new Random()); }
-    public Game(Random rng) { this.rng=rng; }
+    public Game(CardCatalog catalog) { this(catalog,new Random()); }
+    public Game(CardCatalog catalog,Random rng) {
+        this.catalog=Objects.requireNonNull(catalog); this.rng=rng;
+        // The existing rotating-market ruleset currently supports immediate bonuses only.
+        // Advanced catalogs use RulesEngine and its resumable choice protocol.
+        for(Card card:catalog.cards()) {
+            if(!card.triggers.isEmpty()||card.score!=null)throw new IllegalArgumentException("Advanced card cannot be used in the original ruleset: "+card.id);
+            for(EffectSpec spec:card.onPlay) {
+                if(!spec.effect().equals("bonus"))throw new IllegalArgumentException("Unsupported original-ruleset effect: "+spec.effect());
+                EffectPrimitives.Bonus grant=EffectPrimitives.Bonus.parse(spec);
+                if(grant.supplies()<0||grant.insight()<0||grant.renown()<0||grant.coins()!=0||grant.actions()!=0||grant.buys()!=0)throw new IllegalArgumentException("Invalid original-ruleset bonus");
+            }
+        }
+    }
     public Phase phase() { return phase; }
 
     public int join(String name,boolean host) {
@@ -50,13 +63,11 @@ public final class Game {
         demand(player(id).host,"Only the host can start.");
         demand(players.size()>=MIN_PLAYERS,"Invite at least one other player.");
         for(Player p:players) {
-            for(int i=0;i<6;i++) p.deck.add(Card.PACK);
-            for(int i=0;i<3;i++) p.deck.add(Card.NOTE);
-            p.deck.add(Card.SCOUT);
+            for(Card card:catalog.cards())for(int i=0;i<card.starterCopies;i++)p.deck.add(card);
             Collections.shuffle(p.deck,rng);
             draw(p,5);
         }
-        for(Card card:Card.values()) if(card.isMarket()) for(int i=0;i<7;i++) marketDeck.add(card);
+        for(Card card:catalog.cards()) for(int i=0;i<card.marketCopies;i++) marketDeck.add(card);
         Collections.shuffle(marketDeck,rng);
         for(int i=0;i<MARKET_SIZE;i++) refillMarket();
         phase=Phase.PLAYING; revision++;
@@ -66,8 +77,11 @@ public final class Game {
         Player p=active(id);
         demand(index>=0 && index<p.hand.size(),"That card is no longer in your hand.");
         Card c=p.hand.remove(index); played.add(c);
-        supplies+=c.supplies; insight+=c.insight; p.renown+=c.renown;
-        draw(p,c.draw);
+        for(EffectSpec spec:c.onPlay){
+            EffectPrimitives.Bonus bonus=EffectPrimitives.Bonus.parse(spec);
+            supplies+=bonus.supplies(); insight+=bonus.insight(); p.renown+=bonus.renown();
+            draw(p,bonus.cards());
+        }
         message=p.name+" played "+c.title+"."; revision++;
     }
     public void buy(int id,int index) {
