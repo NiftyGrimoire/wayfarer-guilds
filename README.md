@@ -4,11 +4,11 @@ A native Android multiplayer project intended to establish reusable LAN infrastr
 
 ## Open and run
 
-- Install Android Studio, JDK 17 or the bundled JDK, and Android SDK Platform 35.
+- Install Android Studio, JDK 17 (for Gradle), and Android SDK Platform 35.
 - Open this project directory in Android Studio and sync Gradle (Android Gradle Plugin 8.7.3, compatible with Gradle 8.9).
 - Choose a connected Android device and select **Run**. Minimum Android version: 8.0 (API 26).
-- To build from a terminal with Gradle 8.9 already installed: `gradle :app:assembleDebug`. The APK will appear at `app/build/outputs/apk/debug/app-debug.apk`.
-- There is no bundled Gradle wrapper yet; Android Studio can configure Gradle, or run `gradle wrapper --gradle-version 8.9` with Gradle installed.
+- To build from a terminal with JDK 17: `./gradlew :app:assembleDebug` on Linux/macOS, or `.\gradlew.bat :app:assembleDebug` on Windows. The APK will appear at `app/build/outputs/apk/debug/app-debug.apk`.
+- The bundled Gradle 8.9 wrapper verifies the official distribution checksum. Set the Gradle JDK to JDK 17 in Android Studio if the bundled IDE runtime is too new for Gradle 8.9.
 
 ## Play over LAN
 
@@ -35,7 +35,7 @@ The server is authoritative. Clients send commands with a state revision and the
 
 Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File tests/run.ps1` on Windows with a JDK. Tests require no Android dependencies. They exercise a complete two-player game over real TCP loopback sockets and a four-player room, including room capacity, disconnects, host authorization, turns, stale commands, purchases, and game completion.
 
-The JVM tests have passed in the development workspace. Android SDK and Gradle were not present there, so the application has not been built into an APK or verified on physical Android devices. NSD discovery, Android layout, and Wi-Fi/hotspot behavior need device testing.
+The JVM tests passed in both the original development workspace and on Windows with JDK 17. All Android Java sources compile against SDK Platform 35. A full APK build still requires Gradle to download dependencies; the development session encountered blocked outbound access for its Java process. Physical Android device testing is still needed for NSD discovery, layout, and Wi-Fi/hotspot behavior.
 
 ## Next steps
 
