@@ -102,6 +102,22 @@
       }
     },
     {
+      "id": "blight",
+      "name": "Blight",
+      "cost": 0,
+      "types": [
+        "score",
+        "affliction"
+      ],
+      "marketCopies": 30,
+      "description": "Lose 1 point at game end.",
+      "play": [],
+      "score": {
+        "effect": "fixed",
+        "points": -1
+      }
+    },
+    {
       "id": "trail-journal",
       "name": "Trail Journal",
       "cost": 0,

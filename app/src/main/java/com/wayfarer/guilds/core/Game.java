@@ -8,7 +8,7 @@ public final class Game {
     public static final int MIN_PLAYERS=2, MAX_PLAYERS=4, MAX_ROUNDS=10, TARGET_RENOWN=25,
             MARKET_SIZE=5, INITIAL_ACTIONS=2, INITIAL_BUYS=2, HAND_SIZE=5;
     public enum Phase { LOBBY, PLAYING, FINISHED, ABORTED }
-    public record PlayerView(int id,String name,int renown,int score,int deck,int discard,int hand,boolean host) {}
+    public record PlayerView(int id,String name,int renown,int score,boolean scoreVisible,int deck,int discard,int hand,boolean host) {}
     public record Pile(Card card,int cost,int copies) {}
     public record View(long revision,Phase phase,int you,int turn,int round,int coins,int insight,int actions,int buys,
                        List<PlayerView> players,List<Card> hand,List<Pile> basics,List<Pile> market,
@@ -53,7 +53,9 @@ public final class Game {
         for(Card c:catalog.cards()){
             for(int i=0;i<c.starterCopies;i++)starters.add(c);
             if(c.isMarket()){
-                engine.setSupply(c.id,c.marketCopies);
+                // Afflictions scale with the number of possible opponents, up to the catalog maximum.
+                int copies=c.types.contains("affliction")?Math.min(c.marketCopies,10*(players.size()-1)):c.marketCopies;
+                engine.setSupply(c.id,copies);
                 if(isBasic(c))basics.add(c);else board.add(c);
             }
         }
@@ -137,8 +139,9 @@ public final class Game {
         int turn=phase==Phase.PLAYING?engine.active():0;
         for(Player p:players){
             int who=p.id();
+            boolean scoreVisible=started&&(who==id||phase==Phase.FINISHED);
             views.add(new PlayerView(who,p.name(),started?engine.resource(who,"renown"):0,
-                    started&&(who==id||phase==Phase.FINISHED)?engine.score(who):-1,
+                    scoreVisible?engine.score(who):0,scoreVisible,
                     started?engine.zone(who,DECK).size():0,started?engine.zone(who,DISCARD).size():0,
                     started?engine.zone(who,HAND).size():0,p.host()));
         }

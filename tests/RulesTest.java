@@ -37,12 +37,29 @@ public final class RulesTest {
     }
     public static void main(String[] args)throws Exception{
         CardCatalog real;try(InputStream data=Files.newInputStream(Path.of("app/src/main/assets/cards.json"))){real=CardCatalog.load(data);}
-        check(real.cards().size()==15,"Original guild catalog plus five new basic definitions");
+        check(real.cards().size()==16,"Original guild catalog plus six new basic definitions");
         check(real.byId("provision-pack").starterCopies==6,"Starter count retained");
         rejects(()->CardCatalog.parse(FIXTURE.replace("\"id\":\"ward\"","\"id\":\"ember\"")),"Duplicate IDs accepted");
         rejects(()->CardCatalog.parse(FIXTURE.replace("\"schemaVersion\":1","\"schemaVersion\":1,\"schemaVersion\":1")),"Duplicate keys accepted");
         CardCatalog unknown=CardCatalog.parse(FIXTURE.replace("\"effect\":\"bonus\"","\"effect\":\"unknown\""));
         rejects(()->new RulesEngine(unknown,new Random()).validateCatalogHandlers(),"Unknown handler accepted");
+
+        // Blight is data-only: the existing attack, gain and fixed-score primitives handle it.
+        Card blight=real.byId("blight");
+        check(blight.cost==0&&blight.starterCopies==0&&blight.marketCopies==30&&blight.onPlay.isEmpty()&&!Game.canPlay(blight,2),"Blight definition");
+        RulesEngine affliction=new RulesEngine(real,new Random(23));
+        for(int i=1;i<=3;i++)affliction.addPlayer(i);
+        affliction.setSupply("blight",2);
+        affliction.resolve(1,effects(effect("attack","effects",List.of(raw("gain","id","blight")))));
+        check(affliction.pile("blight")==0&&affliction.score(1)==0&&affliction.score(2)==-1&&affliction.score(3)==-1,"Attack grants one Blight per opponent");
+        check(affliction.zone(2,RulesEngine.Zone.DISCARD).get(0).card()==blight,"Gained Blight goes to discard");
+        affliction.resolve(1,effects(effect("attack","effects",List.of(raw("gain","id","blight")))));
+        check(affliction.score(2)==-1&&affliction.score(3)==-1,"Empty pile does not create additional Blight");
+        affliction.resolve(2,effects(effect("move","from","discard","to","trash","type","affliction","count",1)));
+        RulesEngine.Choice trashBlight=affliction.pendingChoice(2);
+        if(trashBlight!=null)affliction.submit(2,trashBlight.id(),List.of(trashBlight.options().get(0).id()));
+        check(affliction.score(2)==0&&affliction.pile("blight")==0,"Trashed Blight no longer costs points");
+        System.out.println("PASS: Blight definition, hostile gains, empty supply and trash scoring");
 
         RulesEngine battle=engine(3);
         RulesEngine.Instance storm=battle.seed(1,"storm",RulesEngine.Zone.HAND);

@@ -142,7 +142,7 @@ public final class MainActivity extends Activity {
         LinearLayout p=panel(body); add(p,text("2-4 players",18,INK,true)); gap(p,8);
         add(p,text("Connect phones to the same Wi-Fi or hotspot. One phone hosts the room; no online account or cloud server is needed.",15,MUTED,false));
         section("How to play");
-        add(body,text("Each turn, play currency cards freely and spend up to two actions on guild cards. Use coins for up to two purchases, from permanent basic piles or the rotating guild market. Every three insight becomes one renown at turn end. After ten rounds, or a round in which a guild reaches 25 renown, add points from holdings to renown to determine the winner.",15,MUTED,false));
+        add(body,text("Each turn, play currency cards freely and spend up to two actions on guild cards. Use coins for up to two purchases, from permanent basic piles or the rotating guild market. Every three insight becomes one renown at turn end. After ten rounds, or a round in which a guild reaches 25 renown, combine holding points and renown, then subtract any Blight penalties to determine the winner.",15,MUTED,false));
     }
     private void waiting(String message) {
         screen(false); title("Connecting",message);
@@ -414,9 +414,9 @@ public final class MainActivity extends Activity {
             r.setPadding(dp(12),dp(11),dp(12),dp(11));
             LinearLayout left=column();
             add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()?" · Host":""),15,INK,true));
-            if(v.phase()!=Game.Phase.LOBBY){add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));if(p.score()>=0)add(left,text(p.renown()+" renown + "+(p.score()-p.renown())+" holding points",12,MUTED,false));}
+            if(v.phase()!=Game.Phase.LOBBY){add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));if(p.scoreVisible())add(left,text(p.renown()+" renown · "+(p.score()-p.renown())+" card points",12,MUTED,false));}
             r.addView(left,new LinearLayout.LayoutParams(0,-2,1f));
-            if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.score()>=0?p.score()+" pts":p.renown()+" renown");
+            if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.scoreVisible()?p.score()+" pts":p.renown()+" renown");
             add(body,r);gap(body,5);
         }
     }
@@ -437,7 +437,7 @@ public final class MainActivity extends Activity {
             for(int j=i;j<Math.min(i+columns,v.hand().size());j++){
                 final int index=j;Card c=v.hand().get(j);
                 boolean enabled=ready&&Game.canPlay(c,v.actions());
-                addCard(r,c,"",c.types.contains("score")?"Holding":c.types.contains("currency")?"Play coin":"Play action",
+                addCard(r,c,"",c.types.contains("affliction")?"Cannot play":c.types.contains("score")?"Holding":c.types.contains("currency")?"Play coin":"Play action",
                         enabled,()->send("PLAY",v.revision(),index));
             }
             fillRow(r,columns,Math.min(columns,v.hand().size()-i));
@@ -458,6 +458,7 @@ public final class MainActivity extends Activity {
         }
     }
     private String cardType(Card c){
+        if(c.types.contains("affliction"))return "AFFLICTION";
         if(c.types.contains("currency"))return "CURRENCY";
         if(c.types.contains("score"))return "HOLDING";
         return "GUILD ACTION";
@@ -466,9 +467,9 @@ public final class MainActivity extends Activity {
         for(int i=filled;i<columns;i++)r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1f));
     }
     private void addCard(LinearLayout r,Card c,String detail,String action,boolean enabled,Runnable click){
-        boolean currency=c.types.contains("currency"),holding=c.types.contains("score");
-        int accent=currency?0xFFEBCB8B:holding?0xFFB7C9F2:0xFFA8D7B7;
-        int surface=currency?0xFF413A2D:holding?0xFF343A50:CARD;
+        boolean currency=c.types.contains("currency"),holding=c.types.contains("score"),affliction=c.types.contains("affliction");
+        int accent=affliction?0xFFE4A1AA:currency?0xFFEBCB8B:holding?0xFFB7C9F2:0xFFA8D7B7;
+        int surface=affliction?0xFF4B2B36:currency?0xFF413A2D:holding?0xFF343A50:CARD;
         LinearLayout tile=column();tile.setBackground(shape(surface,accent,12));tile.setPadding(dp(11),dp(10),dp(11),dp(10));
         add(tile,text(cardType(c),10,accent,true));if(!detail.isEmpty()){gap(tile,3);add(tile,text(detail,12,INK,true));}gap(tile,8);
         TextView name=text(c.title,17,INK,true);name.setTypeface(Typeface.SERIF,Typeface.BOLD);name.setMinHeight(dp(44));add(tile,name);

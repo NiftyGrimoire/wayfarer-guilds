@@ -53,8 +53,8 @@ public class SmokeTest {
         check(game.view(b).hand().size()==5,"Initial opponent hand");
         try{game.play(b,0);throw new AssertionError("Off-turn accepted");}catch(IllegalArgumentException expected){}
         Game.View initial=game.view(a);
-        check(initial.basics().size()==6&&initial.market().size()==Game.MARKET_SIZE,"Separate fixed and rotating supply");
-        check(initial.players().get(0).score()==2&&initial.players().get(1).score()==-1,"Own score visible, opponent hidden");
+        check(initial.basics().size()==7&&initial.market().size()==Game.MARKET_SIZE,"Separate fixed and rotating supply");
+        check(initial.players().get(0).scoreVisible()&&initial.players().get(0).score()==2&&!initial.players().get(1).scoreVisible()&&initial.players().get(1).score()==0,"Own score visible, opponent hidden");
         check(initial.actions()==2&&initial.buys()==2,"Initial turn budget");
         int coin=currency(initial);game.play(a,coin);check(game.view(a).coins()==1&&game.view(a).actions()==2,"Currency play costs no action");
         int original=game.view(a).basics().get(0).copies();game.buyBasic(a,0);
@@ -64,6 +64,18 @@ public class SmokeTest {
             try{game.play(a,i);throw new AssertionError("Holding played");}catch(IllegalArgumentException expected){}break;
         }
         game.endTurn(a);check(game.view(a).turn()==b,"Turn advances");
+
+        // Supply size depends on player count; the seventh pile is permanent and not in the rotation.
+        for(int count=2;count<=4;count++){
+            Game scaling=new Game(catalog,new Random(17));
+            int first=scaling.join("First",true);
+            for(int i=1;i<count;i++)scaling.join("Guest"+i,false);
+            scaling.start(first);
+            Game.View sv=scaling.view(first);
+            check(sv.basics().get(6).card().id.equals("blight")&&sv.basics().get(6).copies()==10*(count-1),"Player-scaled Blight supply");
+            check(sv.market().stream().noneMatch(p->p.card().id.equals("blight")),"Blight never rotates into guild market");
+            check(sv.hand().stream().noneMatch(c->c.id.equals("blight")),"Blight is not a starter");
+        }
 
         // Real TCP sessions with separate clients and server-side validation.
         try(RoomServer server=new RoomServer(catalog);
@@ -112,8 +124,42 @@ public class SmokeTest {
                     check(++turnCount<=Game.MAX_ROUNDS*2,"Finite game");
                 }
                 check(bought,"Purchase executed");check(v.phase()==Game.Phase.FINISHED,"Game finished");
-                check(v.message().contains("points")&&v.players().stream().allMatch(p->p.score()>=0),"Final ranking broadcast");
+                check(v.message().contains("points")&&v.players().stream().allMatch(Game.PlayerView::scoreVisible),"Final ranking broadcast");
                 System.out.println("PASS: two-player TCP game, room join/leave, start permission, turn validation, stale command, purchase, scoring and finish");
+            }
+        }
+        // Exhaust the Blight pile and finish a real network match with a negative score.
+        try(RoomServer server=new RoomServer(catalog);Probe host=new Probe(server.port(),"Blighted",server.hostToken())){
+            host.waitFor(v->v.players().size()==1);
+            try(Probe guest=new Probe(server.port(),"Unblighted","")){
+                Game.View h=host.waitFor(v->v.players().size()==2);
+                guest.waitFor(v->v.players().size()==2);
+                host.action("START",h.revision(),0);h=host.waitFor(v->v.phase()==Game.Phase.PLAYING);
+                Game.View g=guest.waitFor(v->v.phase()==Game.Phase.PLAYING);
+                for(int round=1;round<=Game.MAX_ROUNDS;round++){
+                    if(round<=5){
+                        for(int purchaseIndex=0;purchaseIndex<2;purchaseIndex++){
+                            long previous=h.revision();
+                            host.action("BASIC",previous,6);h=host.revision(previous+1);
+                            int bought=(round-1)*2+purchaseIndex+1;
+                            check(h.basics().get(6).copies()==10-bought&&h.coins()==0,"Blight purchase consumes stock, not coins");
+                            check(h.players().get(0).scoreVisible()&&h.players().get(0).score()==2-bought,"Visible own signed score");
+                            g=guest.revision(h.revision());
+                            check(!g.players().get(0).scoreVisible()&&g.players().get(0).score()==0,"Opponent signed score remains private");
+                        }
+                    }else if(round==6){
+                        host.action("BASIC",h.revision(),6);check(host.error().contains("empty"),"Empty Blight pile rejected");
+                    }
+                    if(h.hand().stream().anyMatch(c->c.id.equals("blight"))){
+                        int index=0;while(!h.hand().get(index).id.equals("blight"))index++;
+                        host.action("PLAY",h.revision(),index);check(host.error().contains("cannot be played"),"Blight cannot be played");
+                    }
+                    long endRevision=h.revision()+1;host.action("END",h.revision(),0);g=guest.waitFor(v->v.turn()==v.you()&&v.revision()>=endRevision);
+                    guest.action("END",g.revision(),0);h=host.revision(g.revision()+1);
+                }
+                check(h.phase()==Game.Phase.FINISHED&&h.players().get(0).scoreVisible()&&h.players().get(0).score()==-8,"Negative final score survives wire protocol");
+                check(h.players().get(1).scoreVisible()&&h.players().get(1).score()==2&&h.message().startsWith("Unblighted wins"),"Winner ranked correctly with negative opponent");
+                System.out.println("PASS: Blight over TCP, signed scores, privacy, empty pile, unplayable card and final ranking");
             }
         }
         // A high-income fixture isolates scoring and explicit legal purchase validation.
@@ -124,7 +170,7 @@ public class SmokeTest {
         scoreGame.play(sa,currency(scoreGame.view(sa)));
         scoreGame.buyBasic(sa,5);
         check(scoreGame.view(sa).players().get(0).score()==8,"Six-point holding increases total score immediately");
-        check(scoreGame.view(sb).players().get(0).score()==-1,"Purchased holding does not expose private score");
+        check(!scoreGame.view(sb).players().get(0).scoreVisible()&&scoreGame.view(sb).players().get(0).score()==0,"Purchased holding does not expose private score");
 
         // Advanced inspection fixture through the actual network protocol.
         String choiceSource=source.replaceFirst("\"coins\": 1\\s*}", "\"coins\": 1}, {\"effect\":\"inspectAndReorder\",\"look\":2,\"maxDiscard\":1}");

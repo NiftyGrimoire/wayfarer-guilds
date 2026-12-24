@@ -5,7 +5,7 @@ import java.util.*;
 
 /** Bounded binary protocol. Every view is prepared for its specific recipient. */
 public final class Wire {
-    public static final String VERSION="WAYFARER/3", SERVICE="_wayfarer._tcp.";
+    public static final String VERSION="WAYFARER/4", SERVICE="_wayfarer._tcp.";
     public static final int DEFAULT_PORT=47281;
     private Wire(){}
     static void state(DataOutputStream out,Game.View v)throws IOException{
@@ -14,7 +14,7 @@ public final class Wire {
         out.writeInt(v.insight());out.writeInt(v.actions());out.writeInt(v.buys());
         out.writeInt(v.players().size());
         for(Game.PlayerView p:v.players()){
-            out.writeInt(p.id());out.writeUTF(p.name());out.writeInt(p.renown());out.writeInt(p.score());
+            out.writeInt(p.id());out.writeUTF(p.name());out.writeInt(p.renown());out.writeInt(p.score());out.writeBoolean(p.scoreVisible());
             out.writeInt(p.deck());out.writeInt(p.discard());out.writeInt(p.hand());out.writeBoolean(p.host());
         }
         cards(out,v.hand());piles(out,v.basics());piles(out,v.market());cards(out,v.played());out.writeInt(v.choosing());
@@ -30,7 +30,7 @@ public final class Wire {
         long revision=in.readLong();Game.Phase phase=Game.Phase.valueOf(in.readUTF());
         int you=in.readInt(),turn=in.readInt(),round=in.readInt(),coins=in.readInt(),insight=in.readInt(),actions=in.readInt(),buys=in.readInt();
         int n=count(in,Game.MAX_PLAYERS);ArrayList<Game.PlayerView> players=new ArrayList<>();
-        for(int i=0;i<n;i++)players.add(new Game.PlayerView(in.readInt(),in.readUTF(),in.readInt(),in.readInt(),in.readInt(),in.readInt(),in.readInt(),in.readBoolean()));
+        for(int i=0;i<n;i++)players.add(new Game.PlayerView(in.readInt(),in.readUTF(),in.readInt(),in.readInt(),in.readBoolean(),in.readInt(),in.readInt(),in.readInt(),in.readBoolean()));
         List<Card> hand=cards(in,catalog);List<Game.Pile> basics=piles(in,catalog),market=piles(in,catalog);
         List<Card> played=cards(in,catalog);int choosing=in.readInt();RulesEngine.Choice choice=null;
         if(in.readBoolean()){

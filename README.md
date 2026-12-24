@@ -23,9 +23,9 @@ Some guest networks isolate clients and block local connections; try a private n
 ## Current game rules
 
 - Start with six Provision Packs, two Homestead Charters, one Trail Journal and one Ridge Scout.
-- A turn begins with five cards, two guild actions and two purchases. Currency cards do not cost actions; holdings are not playable. Other cards use one action. Currency and guild effects produce coins, insight, card draws or renown.
-- The six permanent supply piles are separate from the rotating five-offer guild market. A purchase uses one purchase and the listed coin cost, adds a card to the discard pile, and reduces stock. A guild-market purchase rotates the offer; basic piles stay in place, even if empty.
-- Every three insight becomes one renown at turn end. After ten rounds or a completed round with a guild at 25 renown, the highest total of renown and holding points wins.
+- A turn begins with five cards, two guild actions and two purchases. Currency cards do not cost actions; holdings and afflictions are not playable. Other cards use one action. Currency and guild effects produce coins, insight, card draws or renown.
+- The seven permanent supply piles are separate from the rotating five-offer guild market. A purchase uses one purchase and the listed coin cost, adds a card to the discard pile, and reduces stock. A guild-market purchase rotates the offer; basic piles stay in place, even if empty.
+- Every three insight becomes one renown at turn end. After ten rounds or a completed round with a guild at 25 renown, the highest total of renown, holding points, and negative affliction points wins. Blight costs no coins, has no play effect, and subtracts one point per owned copy. Its supply starts with ten copies per opponent (10/20/30 in a 2/3/4-player game), and effects can grant it from the shared pile.
 
 | Basic card | Cost | Value |
 | --- | ---: | --- |
@@ -35,6 +35,7 @@ Some guest networks isolate clients and block local connections; try a private n
 | Homestead Charter | 2 | 1 point |
 | Waystation Deed | 5 | 3 points |
 | Citadel Grant | 8 | 6 points |
+| Blight | 0 | −1 point |
 
 ## Architecture
 
@@ -62,4 +63,4 @@ The current rules and TCP tests pass on the JVM, including the private choice pr
 
 ## Advanced card rules foundation
 
-The card catalog is data-driven and peers must have matching catalog fingerprints (protocol v3). The rotating-market game now runs on the pure Java RulesEngine, and the native choice panel submits ordered option IDs with the choice ID and board revision. See [docs/effects.md](docs/effects.md) for the current reference and [standalone engine and JSON reference](docs/Wayfarer%20Guilds%20Engine%20and%20Card%20JSON%20Reference.docx) for the pre-UI engine baseline.
+The card catalog is data-driven and peers must have matching catalog fingerprints (protocol v4). The rotating-market game now runs on the pure Java RulesEngine, and the native choice panel submits ordered option IDs with the choice ID and board revision. See [docs/effects.md](docs/effects.md) for the current reference and [standalone engine and JSON reference](docs/Wayfarer%20Guilds%20Engine%20and%20Card%20JSON%20Reference.docx) for the pre-UI engine baseline.
