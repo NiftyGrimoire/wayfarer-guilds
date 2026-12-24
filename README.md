@@ -1,0 +1,45 @@
+# Wayfarer Guilds — LAN deck-building prototype
+
+A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. The included card catalog, names, and game rules are original demonstration content, not a Dominion implementation or licensed release. No third-party artwork is included.
+
+## Open and run
+
+- Install Android Studio, JDK 17 or the bundled JDK, and Android SDK Platform 35.
+- Open this project directory in Android Studio and sync Gradle (Android Gradle Plugin 8.7.3, compatible with Gradle 8.9).
+- Choose a connected Android device and select **Run**. Minimum Android version: 8.0 (API 26).
+- To build from a terminal with Gradle 8.9 already installed: `gradle :app:assembleDebug`. The APK will appear at `app/build/outputs/apk/debug/app-debug.apk`.
+- There is no bundled Gradle wrapper yet; Android Studio can configure Gradle, or run `gradle wrapper --gradle-version 8.9` with Gradle installed.
+
+## Play over LAN
+
+1. Install the same build on 2–4 Android phones or tablets.
+2. Connect all devices to the same Wi-Fi or hotspot; no internet server or account is needed.
+3. On one device, enter a name and tap **Host an expedition**.
+4. Other devices select **Join an expedition** and tap the discovered room. If discovery fails, enter the exact address and port from the host lobby.
+5. The host starts once at least two players are connected.
+
+Some guest networks isolate clients and block local connections; try a private network or hotspot. Keep the host app open. Leaving mid-game ends the session. The prototype is for trusted private LANs, not internet exposure: there is no authentication for guests, encryption, persistence, reconnection, or host migration yet.
+
+## Architecture
+
+- `core/Card.java` — original demonstration card catalog and effects.
+- `core/Game.java` — authoritative rules, turn checks, legal actions, deck state, and player-specific views. No Android dependencies.
+- `net/Wire.java` — versioned, bounded, explicitly encoded protocol (no Java object deserialization).
+- `net/RoomServer.java` — local TCP server, room lifecycle, validation, private snapshots, and stale-action rejection.
+- `net/RoomClient.java` — TCP connection and asynchronous state/action transport.
+- `MainActivity.java` — native menus, NSD room discovery/registration, lobby, market, hand, scoreboard, and manual IP connection.
+
+The server is authoritative. Clients send commands with a state revision and the server sends a personalized snapshot to each player. An opponent's hand contents, draw pile order, and hidden market deck are never included in a player's view.
+
+## Tests
+
+Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File tests/run.ps1` on Windows with a JDK. Tests require no Android dependencies. They exercise a complete two-player game over real TCP loopback sockets and a four-player room, including room capacity, disconnects, host authorization, turns, stale commands, purchases, and game completion.
+
+The JVM tests have passed in the development workspace. Android SDK and Gradle were not present there, so the application has not been built into an APK or verified on physical Android devices. NSD discovery, Android layout, and Wi-Fi/hotspot behavior need device testing.
+
+## Next steps
+
+- Build the debug APK and test on two or more physical Android devices.
+- Add resumable sessions and host migration or explicit recovery.
+- Add structured, extensible card effects and ruleset definitions with their own validation tests.
+- Add match history, optional room PINs, and stronger transport security if needed.
