@@ -19,6 +19,7 @@ import com.wayfarer.guilds.core.Card;
 import com.wayfarer.guilds.core.CardCatalog;
 import java.io.InputStream;
 import com.wayfarer.guilds.core.Game;
+import com.wayfarer.guilds.core.PracticeSession;
 import com.wayfarer.guilds.core.RulesEngine;
 import com.wayfarer.guilds.net.RoomClient;
 import com.wayfarer.guilds.net.RoomServer;
@@ -41,6 +42,7 @@ public final class MainActivity extends Activity {
     private CardCatalog catalog;
     private RoomServer server;
     private RoomClient client;
+    private PracticeSession practice;
     private Game.View state;
     private int generation=0;
     private String lastError="";
@@ -132,15 +134,16 @@ public final class MainActivity extends Activity {
 
     private void home(String message) {
         screen(false);
-        title("Wayfarer Guilds","A local multiplayer deck-building prototype");
+        title("Wayfarer Guilds","Solo practice and local multiplayer");
         notice(message);
         add(body,text("Your player name",15,MUTED,true)); gap(body,7);
         nameInput=input(playerName,"Name",true); add(body,nameInput); gap(body,18);
-        actionButton("Host an expedition",true,()->{if(updateName()) startHost();});
+        actionButton("Solo practice",true,()->{if(updateName()) startPractice();});
+        actionButton("Host an expedition",false,()->{if(updateName()) startHost();});
         actionButton("Join an expedition",false,()->{if(updateName()) joinScreen();});
         gap(body,15);
         LinearLayout p=panel(body); add(p,text("2-4 players",18,INK,true)); gap(p,8);
-        add(p,text("Connect phones to the same Wi-Fi or hotspot. One phone hosts the room; no online account or cloud server is needed.",15,MUTED,false));
+        add(p,text("Connect phones to the same Wi-Fi or hotspot for multiplayer, or start solo practice without a network.",15,MUTED,false));
         section("How to play");
         add(body,text("Each turn, play currency cards freely and spend up to two actions on guild cards. Use coins for up to two purchases, from permanent basic piles or the rotating guild market. Every three insight becomes one renown at turn end. After ten rounds, or a round in which a guild reaches 25 renown, combine holding points and renown, then subtract any Blight penalties to determine the winner.",15,MUTED,false));
     }
@@ -188,6 +191,15 @@ public final class MainActivity extends Activity {
         catch(NumberFormatException e) {throw new IllegalArgumentException("Enter a port from 1-65535.");}
     }
 
+    private void startPractice() {
+        cleanup();
+        try {
+            practice=new PracticeSession(catalog,playerName);
+            acceptState(practice.view());
+        }catch(RuntimeException e){
+            cleanup();home("Could not start practice. "+(e.getMessage()==null?"":e.getMessage()));
+        }
+    }
     private void startHost() {
         cleanup(); final int id=generation; waiting("Opening the room.");
         new Thread(()->{
@@ -216,12 +228,7 @@ public final class MainActivity extends Activity {
         client=new RoomClient(catalog,new RoomClient.Listener() {
             @Override public void onState(Game.View next) {runOnUiThread(()->{
                 if(id!=generation)return;
-                boolean newChoice=next.choice()!=null&&(state==null||state.choice()==null||state.choice().id()!=next.choice().id());
-                boolean preserve=!newChoice&&state!=null&&state.phase()==next.phase()&&state.turn()==next.turn();
-                boolean first=state==null; state=next;
-                if(first&&server!=null) advertise();
-                if(state.phase()!=Game.Phase.LOBBY) stopAdvertising();
-                renderState(preserve);
+                acceptState(next);
             });}
             @Override public void onError(String reason) {runOnUiThread(()->{
                 if(id!=generation)return; lastError=reason; Toast.makeText(MainActivity.this,reason,Toast.LENGTH_LONG).show();
@@ -233,6 +240,14 @@ public final class MainActivity extends Activity {
             });}
         });
         client.connect(address,port,playerName,token);
+    }
+    private void acceptState(Game.View next){
+        boolean newChoice=next.choice()!=null&&(state==null||state.choice()==null||state.choice().id()!=next.choice().id());
+        boolean preserve=!newChoice&&state!=null&&state.phase()==next.phase()&&state.turn()==next.turn()&&state.round()==next.round();
+        boolean first=state==null;state=next;
+        if(first&&server!=null)advertise();
+        if(state.phase()!=Game.Phase.LOBBY)stopAdvertising();
+        renderState(preserve);
     }
     private static String localAddress(int port) {
         try {
@@ -326,11 +341,13 @@ public final class MainActivity extends Activity {
         Game.View v=state;screen(preserve);
         if(v.phase()==Game.Phase.LOBBY){lobby(v);return;}
         if(v.phase()==Game.Phase.FINISHED||v.phase()==Game.Phase.ABORTED){
-            title(v.phase()==Game.Phase.FINISHED?"Expedition complete":"Expedition ended",v.message());
-            scoreboard(v);gap(body,16);actionButton("Return to main menu",true,()->{cleanup();home("");});return;
+            title(v.phase()==Game.Phase.FINISHED?(practice!=null?"Practice complete":"Expedition complete"):"Expedition ended",v.message());
+            scoreboard(v);gap(body,16);
+            if(practice!=null)actionButton("New practice",true,this::startPractice);
+            actionButton("Return to main menu",practice==null,()->{cleanup();home("");});return;
         }
         boolean active=v.turn()==v.you(),ready=active&&v.choosing()==0;
-        title("Expedition · Round "+v.round()+" / "+Game.MAX_ROUNDS,active?"Your turn":nameFor(v,v.turn())+"'s turn");
+        title((practice!=null?"Practice":"Expedition")+" · Round "+v.round()+" / "+Game.MAX_ROUNDS,active?"Your turn":nameFor(v,v.turn())+"'s turn");
         LinearLayout stats=row();
         stat(stats,"COINS",String.valueOf(v.coins()),GOLD);stat(stats,"INSIGHT",String.valueOf(v.insight()),GREEN);
         add(body,stats);gap(body,6);
@@ -358,8 +375,8 @@ public final class MainActivity extends Activity {
         pileGrid(v.basics(),"BASIC",v,ready);
         section("Guild market");
         pileGrid(v.market(),"BUY",v,ready);
-        section("Expedition standings");scoreboard(v);
-        gap(body,15);actionButton("Leave expedition",false,this::confirmExit);
+        section(practice!=null?"Your score":"Expedition standings");scoreboard(v);
+        gap(body,15);actionButton(practice!=null?"Leave practice":"Leave expedition",false,this::confirmExit);
     }
     private void choicePanel(Game.View v){
         RulesEngine.Choice c=v.choice();
@@ -370,7 +387,7 @@ public final class MainActivity extends Activity {
         ArrayList<String> selected=new ArrayList<>();
         ArrayList<Button> options=new ArrayList<>();
         Button confirm=button("Confirm selection",true,()->{
-            if(client!=null)client.choose(v.revision(),c.id(),selected);
+            sendChoice(v.revision(),c.id(),selected);
         });
         Runnable update=()->{
             for(int i=0;i<options.size();i++){
@@ -408,12 +425,12 @@ public final class MainActivity extends Activity {
     private boolean isHost(Game.View v) {for(Game.PlayerView p:v.players())if(p.id()==v.you())return p.host();return false;}
     private String nameFor(Game.View v,int id) {for(Game.PlayerView p:v.players())if(p.id()==id)return p.name();return "Player";}
     private void scoreboard(Game.View v) {
-        add(body,text("GUILDS",12,MUTED,true));gap(body,6);
+        if(practice==null){add(body,text("GUILDS",12,MUTED,true));gap(body,6);}
         for(Game.PlayerView p:v.players()){
             LinearLayout r=row();r.setBackground(shape(p.id()==v.turn()?CARD:PANEL,p.id()==v.turn()?GOLD:EDGE,12));
             r.setPadding(dp(12),dp(11),dp(12),dp(11));
             LinearLayout left=column();
-            add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()?" · Host":""),15,INK,true));
+            add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()&&practice==null?" · Host":""),15,INK,true));
             if(v.phase()!=Game.Phase.LOBBY){add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));if(p.scoreVisible())add(left,text(p.renown()+" renown · "+(p.score()-p.renown())+" card points",12,MUTED,false));}
             r.addView(left,new LinearLayout.LayoutParams(0,-2,1f));
             if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.scoreVisible()?p.score()+" pts":p.renown()+" renown");
@@ -477,21 +494,32 @@ public final class MainActivity extends Activity {
         Button b=button(action,enabled,click);b.setEnabled(enabled);b.setAlpha(enabled?1f:.5f);add(tile,b);
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);lp.setMargins(0,0,dp(6),dp(8));r.addView(tile,lp);
     }
-    private void send(String command,long revision,int index) {if(client!=null)client.action(command,revision,index);}
+    private void send(String command,long revision,int index){
+        if(practice!=null){
+            try{acceptState(practice.action(command,revision,index));}
+            catch(IllegalArgumentException e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
+        }else if(client!=null)client.action(command,revision,index);
+    }
+    private void sendChoice(long revision,long choiceId,List<String> selected){
+        if(practice!=null){
+            try{acceptState(practice.choose(revision,choiceId,selected));}
+            catch(IllegalArgumentException e){Toast.makeText(this,e.getMessage(),Toast.LENGTH_LONG).show();}
+        }else if(client!=null)client.choose(revision,choiceId,selected);
+    }
     private void confirmExit() {
-        new android.app.AlertDialog.Builder(this).setTitle("Leave expedition?")
-                .setMessage("Leaving during play ends the current multiplayer game.")
+        new android.app.AlertDialog.Builder(this).setTitle(practice!=null?"Leave practice?":"Leave expedition?")
+                .setMessage(practice!=null?"Your current practice game will be discarded.":"Leaving during play ends the current multiplayer game.")
                 .setNegativeButton("Stay",null).setPositiveButton("Leave",(d,w)->{cleanup();home("");}).show();
     }
     private void cleanup() {
-        generation++;stopDiscovery();stopAdvertising();state=null;lastError="";
+        generation++;stopDiscovery();stopAdvertising();state=null;practice=null;lastError="";
         if(client!=null){client.close();client=null;}
         RoomServer old=server;server=null;
         if(old!=null)new Thread(old::close,"close-room").start();
     }
     @Override public void onBackPressed(){
         if(state!=null&&state.phase()==Game.Phase.PLAYING)confirmExit();
-        else if(client!=null||discovery!=null||server!=null){cleanup();home("");}
+        else if(practice!=null||client!=null||discovery!=null||server!=null){cleanup();home("");}
         else super.onBackPressed();
     }
     @Override protected void onDestroy(){cleanup();super.onDestroy();}

@@ -77,6 +77,32 @@ public class SmokeTest {
             check(sv.hand().stream().noneMatch(c->c.id.equals("blight")),"Blight is not a starter");
         }
 
+        // Single-device practice must go through the same command dispatch as LAN.
+        PracticeSession practice=new PracticeSession(catalog,"Solo",new Random(17));
+        Game.View solo=practice.view();
+        check(solo.phase()==Game.Phase.PLAYING&&solo.round()==1&&solo.players().size()==1&&solo.turn()==solo.you(),"Solo opens immediately on the only player's turn");
+        check(solo.hand().size()==5&&solo.players().get(0).score()==2&&solo.players().get(0).scoreVisible(),"Solo starter deck and score");
+        check(solo.basics().size()==7&&solo.basics().get(6).copies()==10&&solo.market().size()==5,"Solo has a useful Blight supply and the normal market");
+        long oldSolo=solo.revision();
+        solo=practice.action("PLAY",oldSolo,currency(solo));
+        check(solo.coins()==1&&solo.actions()==2,"Solo uses real currency and action rules");
+        try{practice.action("END",oldSolo,0);throw new AssertionError("Stale solo action accepted");}
+        catch(IllegalArgumentException expected){check(expected.getMessage().contains("changed"),"Solo stale revision rejected");}
+        solo=practice.action("BASIC",solo.revision(),6);
+        check(solo.players().get(0).score()==1&&solo.buys()==1&&solo.basics().get(6).copies()==9,"Solo Blight purchase and scoring");
+        solo=practice.action("BASIC",solo.revision(),6);
+        check(solo.players().get(0).score()==0&&solo.buys()==0,"Solo purchase budget");
+        solo=practice.action("END",solo.revision(),0);
+        check(solo.round()==2&&solo.turn()==solo.you()&&solo.hand().size()==5&&solo.coins()==0&&solo.actions()==2&&solo.buys()==2,"Solo cleanup, draw and next round");
+        solo=practice.action("BASIC",solo.revision(),6);
+        check(solo.players().get(0).score()==-1&&solo.players().get(0).scoreVisible(),"Negative solo score visible");
+        while(solo.phase()==Game.Phase.PLAYING)solo=practice.action("END",solo.revision(),0);
+        check(solo.round()==Game.MAX_ROUNDS&&solo.phase()==Game.Phase.FINISHED&&solo.players().get(0).score()==-1&&solo.message().contains("Final score: -1 points"),"Solo final score rather than multiplayer winner");
+        try{practice.action("END",solo.revision(),0);throw new AssertionError("Finished solo turn accepted");}catch(IllegalArgumentException expected){}
+        PracticeSession restart=new PracticeSession(catalog,"Solo",new Random(17));
+        check(restart.view().round()==1&&restart.view().basics().get(6).copies()==10&&restart.view().players().get(0).score()==2,"New practice resets state");
+        System.out.println("PASS: offline solo start, real rules, stale revision, purchases, ten rounds, negative score and fresh session");
+
         // Real TCP sessions with separate clients and server-side validation.
         try(RoomServer server=new RoomServer(catalog);
             Probe host=new Probe(server.port(),"Host",server.hostToken())){
@@ -165,6 +191,13 @@ public class SmokeTest {
         // A high-income fixture isolates scoring and explicit legal purchase validation.
         String source=Files.readString(Path.of("app/src/main/assets/cards.json"));
         CardCatalog rich=CardCatalog.parse(source.replace("\"coins\": 1","\"coins\": 8"));
+        PracticeSession richPractice=new PracticeSession(rich,"Solo trader",new Random(17));
+        Game.View rv=richPractice.view();rv=richPractice.action("PLAY",rv.revision(),currency(rv));
+        Game.Pile offer=rv.market().get(0);int previousCoins=rv.coins();
+        rv=richPractice.action("BUY",rv.revision(),0);
+        check(rv.coins()==previousCoins-offer.cost()&&rv.buys()==1&&rv.players().get(0).discard()==1,"Solo purchases from rotating market");
+        check(rv.market().stream().noneMatch(p->p.card().id.equals(offer.card().id)),"Solo bought offer rotates");
+
         Game scoreGame=new Game(rich,new Random(17));
         int sa=scoreGame.join("A",true),sb=scoreGame.join("B",false);scoreGame.start(sa);
         scoreGame.play(sa,currency(scoreGame.view(sa)));
@@ -172,9 +205,23 @@ public class SmokeTest {
         check(scoreGame.view(sa).players().get(0).score()==8,"Six-point holding increases total score immediately");
         check(!scoreGame.view(sb).players().get(0).scoreVisible()&&scoreGame.view(sb).players().get(0).score()==0,"Purchased holding does not expose private score");
 
-        // Advanced inspection fixture through the actual network protocol.
+        // Advanced inspection fixture through both solo and actual network command paths.
         String choiceSource=source.replaceFirst("\"coins\": 1\\s*}", "\"coins\": 1}, {\"effect\":\"inspectAndReorder\",\"look\":2,\"maxDiscard\":1}");
         CardCatalog choiceCatalog=CardCatalog.parse(choiceSource);
+        PracticeSession choicePractice=new PracticeSession(choiceCatalog,"Solo",new Random(17));
+        Game.View cv=choicePractice.view();
+        cv=choicePractice.action("PLAY",cv.revision(),currency(cv));
+        check(cv.choice()!=null&&cv.revealed().size()==2,"Solo inspection reveals private cards");
+        try{choicePractice.action("END",cv.revision(),0);throw new AssertionError("Solo skipped pending choice");}catch(IllegalArgumentException expected){}
+        cv=choicePractice.choose(cv.revision(),cv.choice().id(),List.of());
+        check(cv.choice()!=null&&cv.choice().ordered(),"Solo choice continues to reorder");
+        List<String> ordered=cv.choice().options().stream().map(RulesEngine.Option::id).toList();
+        cv=choicePractice.choose(cv.revision(),cv.choice().id(),ordered);
+        check(cv.choice()==null&&cv.choosing()==0,"Solo choice resolution resumed");
+        cv=choicePractice.action("END",cv.revision(),0);
+        check(cv.round()==2&&cv.turn()==cv.you(),"Solo continues after effect choice");
+        System.out.println("PASS: offline private inspection and ordered choices");
+
         try(RoomServer server=new RoomServer(choiceCatalog);Probe host=new Probe(server.port(),"Host",server.hostToken(),choiceCatalog)){
             host.waitFor(v->v.players().size()==1);
             try(Probe guest=new Probe(server.port(),"Guest","",choiceCatalog)){

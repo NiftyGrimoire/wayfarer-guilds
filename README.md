@@ -1,4 +1,4 @@
-# Wayfarer Guilds - LAN deck-building prototype
+# Wayfarer Guilds - solo and LAN deck-building prototype
 
 A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. This is an original fantasy game using a shared deck-building economy and its own rotating guild market, insight and renown rules. No third-party artwork is included.
 
@@ -22,6 +22,10 @@ To install on Android 8.0 or later:
 4. For LAN multiplayer, install the same build on every participating phone.
 
 These are local development builds, not Play Store releases. Without a persistent development key, fresh CI runners generate a new debug signature; Android may require uninstalling an earlier version before installing a different build. An optional private Actions secret named `ANDROID_DEBUG_KEYSTORE_BASE64` can hold the base64-encoded contents of a dedicated Android development keystore using the standard debug alias and password (`androiddebugkey`, `android`). Keep this signing key private, never commit it, and do not reuse a production signing key.
+
+## Solo practice
+
+Tap **Solo practice** on the home screen to immediately start a single-player expedition on the device. No Wi-Fi, hosting, network discovery, guest, or bot is required. The same starting deck, shared piles, rotating market, two actions/two purchases, card effects, choices, and scoring are used. The Blight pile starts with ten copies for testing. End Turn performs normal cleanup and draws the next five-card hand, then starts your next round. The normal ten-round/25-renown end condition applies; the finish screen reports your final score and offers a fresh practice game. Practice is in-memory, so leaving discards the current session.
 
 ## Play over LAN
 
@@ -53,6 +57,7 @@ Some guest networks isolate clients and block local connections; try a private n
 ## Architecture
 
 - `core/Card.java` - immutable card definitions; CardCatalog reads the bundled compact JSON catalog.
+- `core/PracticeSession.java` - one-seat, in-process session with the same revision-checked command dispatch as LAN play.
 - `core/Game.java` - authoritative expedition policy and player-specific views; delegates physical cards, purchases, effects, choices, zones, and scoring to RulesEngine. No Android dependencies.
 - `net/Wire.java` - versioned, bounded, explicitly encoded protocol (no Java object deserialization).
 - `net/RoomServer.java` - local TCP server, room lifecycle, validation, private snapshots, and stale-action rejection.
@@ -63,9 +68,9 @@ The server is authoritative. Clients send commands with a state revision and the
 
 ## Tests
 
-Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File tests/run.ps1` on Windows with a JDK. Tests require no Android dependencies. They exercise a complete two-player game over real TCP loopback sockets and a four-player room, including room capacity, disconnects, host authorization, turns, stale commands, purchases, and game completion.
+Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File tests/run.ps1` on Windows with a JDK. Tests require no Android dependencies. They exercise a complete offline practice game, ordered solo choices, a complete two-player game over real TCP loopback sockets and a four-player room, including room capacity, disconnects, host authorization, turns, stale commands, purchases, and game completion.
 
-The current rules and TCP tests pass on the JVM, including the private choice protocol and score-card purchases. The earlier Android source compiled against SDK 35; this UI revision has not yet been compiled against an Android SDK or tested on a device. A full APK build still requires Gradle to download dependencies; the development session encountered blocked outbound access for its Java process. Physical Android device testing is needed for NSD discovery, layout, and Wi-Fi/hotspot behavior.
+The current rules and TCP tests pass on the JVM, including the private choice protocol and score-card purchases. The Android APK workflow builds and verifies the debug APK against SDK 35; device testing is still required. Physical Android device testing is needed for NSD discovery, layout, and Wi-Fi/hotspot behavior.
 
 ## Next steps
 

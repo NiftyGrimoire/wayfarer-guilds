@@ -15,6 +15,7 @@ public final class Game {
                        List<Card> played,int choosing,RulesEngine.Choice choice,List<Card> revealed,String message) {}
     private record Player(int id,String name,boolean host) {}
     private final Random rng;
+    private final boolean practice;
     private final CardCatalog catalog;
     private final RulesEngine engine;
     private final ArrayList<Player> players=new ArrayList<>();
@@ -27,7 +28,9 @@ public final class Game {
     private boolean ending,started;
     private String message="Waiting for the expedition.";
     public Game(CardCatalog catalog){this(catalog,new Random());}
-    public Game(CardCatalog catalog,Random rng){
+    public Game(CardCatalog catalog,Random rng){this(catalog,rng,false);}
+    Game(CardCatalog catalog,Random rng,boolean practice){
+        this.practice=practice;
         this.catalog=Objects.requireNonNull(catalog);this.rng=Objects.requireNonNull(rng);
         engine=new RulesEngine(catalog,rng);engine.validateCatalogHandlers();
     }
@@ -35,7 +38,7 @@ public final class Game {
     public long revision(){return revision;}
     public int join(String name,boolean host){
         demand(phase==Phase.LOBBY,"This expedition has already started.");
-        demand(players.size()<MAX_PLAYERS,"Room is full.");
+        demand(players.size()<(practice?1:MAX_PLAYERS),practice?"Practice is for one player.":"Room is full.");
         demand(host?players.isEmpty():!players.isEmpty(),"Wait for the host to connect.");
         name=name.trim();demand(!name.isEmpty()&&name.length()<=24,"Choose a name of 1-24 characters.");
         int id=nextId++;players.add(new Player(id,name,host));message=name+" joined.";revision++;return id;
@@ -48,13 +51,13 @@ public final class Game {
     public void start(int id){
         demand(phase==Phase.LOBBY,"The game has already started.");
         demand(player(id).host(),"Only the host can start.");
-        demand(players.size()>=MIN_PLAYERS,"Invite at least one other player.");
+        demand(players.size()>=(practice?1:MIN_PLAYERS),"Invite at least one other player.");
         ArrayList<Card> starters=new ArrayList<>(), board=new ArrayList<>();
         for(Card c:catalog.cards()){
             for(int i=0;i<c.starterCopies;i++)starters.add(c);
             if(c.isMarket()){
                 // Afflictions scale with the number of possible opponents, up to the catalog maximum.
-                int copies=c.types.contains("affliction")?Math.min(c.marketCopies,10*(players.size()-1)):c.marketCopies;
+                int copies=c.types.contains("affliction")?Math.min(c.marketCopies,10*Math.max(1,players.size()-1)):c.marketCopies;
                 engine.setSupply(c.id,copies);
                 if(isBasic(c))basics.add(c);else board.add(c);
             }
@@ -65,7 +68,20 @@ public final class Game {
         }
         Collections.shuffle(board,rng);rotation.addAll(board);refreshMarket();
         started=true;phase=Phase.PLAYING;engine.startTurn(engine.nextTurn(HAND_SIZE),INITIAL_ACTIONS,INITIAL_BUYS);
-        message=players.get(0).name()+" leads the expedition.";changed();
+        message=practice?"Solo practice started.":players.get(0).name()+" leads the expedition.";changed();
+    }
+    /** Transport-neutral revision-checked command dispatch shared by LAN and solo play. */
+    public void command(int id,String command,long revision,int index,long choiceId,List<String> selected){
+        demand(revision==this.revision,"The board changed. Try again.");
+        switch(command){
+            case "START":start(id);break;
+            case "PLAY":play(id,index);break;
+            case "BUY":buy(id,index);break;
+            case "BASIC":buyBasic(id,index);break;
+            case "CHOOSE":choose(id,choiceId,selected);break;
+            case "END":endTurn(id);break;
+            default:throw new IllegalArgumentException("Unrecognized action.");
+        }
     }
     public static boolean isBasic(Card c){return c.types.contains("currency")||c.types.contains("score");}
     public static boolean canPlay(Card c,int actions){return !c.types.contains("score")&&(c.types.contains("currency")||actions>0);}
@@ -106,15 +122,19 @@ public final class Game {
             ending=false;RulesEngine.Turn next=engine.nextTurn(HAND_SIZE);
             if(!next.extra()&&next.player()==players.get(0).id()){
                 if(round>=MAX_ROUNDS||players.stream().anyMatch(p->engine.resource(p.id(),"renown")>=TARGET_RENOWN)){
-                    phase=Phase.FINISHED;int best=players.stream().mapToInt(p->engine.score(p.id())).max().orElse(0);
-                    StringJoiner winners=new StringJoiner(" & ");int count=0;
-                    for(Player p:players)if(engine.score(p.id())==best){winners.add(p.name());count++;}
-                    message=winners+(count>1?" share first place":" wins")+" with "+best+" points!";
+                    phase=Phase.FINISHED;
+                    if(practice)message="Practice complete. Final score: "+engine.score(players.get(0).id())+" points.";
+                    else{
+                        int best=players.stream().mapToInt(p->engine.score(p.id())).max().orElse(0);
+                        StringJoiner winners=new StringJoiner(" & ");int count=0;
+                        for(Player p:players)if(engine.score(p.id())==best){winners.add(p.name());count++;}
+                        message=winners+(count>1?" share first place":" wins")+" with "+best+" points!";
+                    }
                 }else round++;
             }
             if(phase==Phase.PLAYING){
                 engine.startTurn(next,INITIAL_ACTIONS,INITIAL_BUYS);
-                message+=" "+player(next.player()).name()+" is up.";
+                message+=practice?" Your next turn.":" "+player(next.player()).name()+" is up.";
                 events.addAll(engine.drainReveals());
             }
         }

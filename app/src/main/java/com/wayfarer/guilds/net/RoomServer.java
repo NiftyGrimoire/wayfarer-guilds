@@ -62,16 +62,7 @@ public final class RoomServer implements AutoCloseable {
                 List<String> selected=command.equals("CHOOSE")?Wire.selections(in):Collections.emptyList();
                 synchronized(this) {
                     try {
-                        if(revision!=game.revision()) throw new IllegalArgumentException("The board changed. Try again.");
-                        switch(command) {
-                            case "START": game.start(peer.id); break;
-                            case "PLAY": game.play(peer.id,index); break;
-                            case "BUY": game.buy(peer.id,index); break;
-                            case "BASIC": game.buyBasic(peer.id,index); break;
-                            case "CHOOSE": game.choose(peer.id,choiceId,selected); break;
-                            case "END": game.endTurn(peer.id); break;
-                            default: throw new IllegalArgumentException("Unrecognized action.");
-                        }
+                        game.command(peer.id,command,revision,index,choiceId,selected);
                         broadcast();
                     } catch(IllegalArgumentException e) {
                         Wire.error(peer.out,e.getMessage()); Wire.state(peer.out,game.view(peer.id));
