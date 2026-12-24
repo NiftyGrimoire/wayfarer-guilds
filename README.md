@@ -10,6 +10,19 @@ A native Android multiplayer project intended to establish reusable LAN infrastr
 - To build from a terminal with JDK 17: `./gradlew :app:assembleDebug` on Linux/macOS, or `.\gradlew.bat :app:assembleDebug` on Windows. The APK will appear at `app/build/outputs/apk/debug/app-debug.apk`.
 - The bundled Gradle 8.9 wrapper verifies the official distribution checksum. Set the Gradle JDK to JDK 17 in Android Studio if the bundled IDE runtime is too new for Gradle 8.9.
 
+## Automatic Android builds
+
+The [Android APK workflow](https://github.com/NiftyGrimoire/wayfarer-guilds/actions/workflows/android-build.yml) runs on every push to `main` and can also be started manually. It runs the JVM rules and TCP tests, builds the debug APK with JDK 17 and Android SDK 35, verifies its signature, and uploads a ZIP artifact containing the APK and its SHA-256 checksum. Artifacts are retained for 14 days.
+
+To install on Android 8.0 or later:
+
+1. Open the Actions workflow and select a successful run.
+2. Under **Artifacts**, download `WayfarerGuilds-debug-<run number>`.
+3. Extract the ZIP and open `WayfarerGuilds-debug.apk` on your Android device. Allow installation from the app opening it if Android prompts you.
+4. For LAN multiplayer, install the same build on every participating phone.
+
+These are local development builds, not Play Store releases. Without a persistent development key, fresh CI runners generate a new debug signature; Android may require uninstalling an earlier version before installing a different build. An optional private Actions secret named `ANDROID_DEBUG_KEYSTORE_BASE64` can hold the base64-encoded contents of a dedicated Android development keystore using the standard debug alias and password (`androiddebugkey`, `android`). Keep this signing key private, never commit it, and do not reuse a production signing key.
+
 ## Play over LAN
 
 1. Install the same build on 2-4 Android phones or tablets.
