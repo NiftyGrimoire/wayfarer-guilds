@@ -1,6 +1,6 @@
 # Wayfarer Guilds - solo and LAN deck-building prototype
 
-A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. This is an original fantasy game using a shared deck-building economy and its own rotating guild market and renown rules. No third-party artwork is included.
+A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. This is an original fantasy game using a shared deck-building economy and its own rotating guild market and holding-based scoring. No third-party artwork is included.
 
 ## Open and run
 
@@ -25,7 +25,7 @@ These are local development builds, not Play Store releases. Without a persisten
 
 ## Solo practice
 
-Tap **Solo practice** on the home screen to immediately start a single-player expedition on the device. No Wi-Fi, hosting, network discovery, guest, or bot is required. The same starting deck, shared piles, rotating market, two actions/two purchases, card effects, choices, and scoring are used. The Blight pile starts with ten copies for testing. End Turn performs normal cleanup and draws the next five-card hand, then starts your next round. The normal ten-round/25-renown end condition applies; the finish screen reports your final score and offers a fresh practice game. Practice is in-memory, so leaving discards the current session.
+Tap **Solo practice** on the home screen to immediately start a single-player expedition on the device. No Wi-Fi, hosting, network discovery, guest, or bot is required. The same starting deck, shared piles, rotating market, two actions/two purchases, card effects, choices, and scoring are used. The Blight pile starts with ten copies for testing. End Turn performs normal cleanup and draws the next five-card hand, then starts your next round. The normal ten-round end condition applies; the finish screen reports your final score and offers a fresh practice game. Practice is in-memory, so leaving discards the current session.
 
 ## Play over LAN
 
@@ -40,9 +40,9 @@ Some guest networks isolate clients and block local connections; try a private n
 ## Current game rules
 
 - Start with six Provision Packs, two Homestead Charters, one Trail Journal and one Ridge Scout.
-- A turn begins with five cards, two guild actions and two purchases. Currency cards do not cost actions; holdings and afflictions are not playable. Other cards use one action. Currency and guild effects produce coins, card draws, additional actions, purchases or renown. The current guild action cards each combine two simple benefits; permanent currency, holding and affliction cards retain their single-purpose effects.
+- A turn begins with five cards, two guild actions and two purchases. Currency cards do not cost actions; holdings and afflictions are not playable. Other cards use one action. Currency and guild effects produce coins, card draws, additional actions, purchases or deck refinement. Guild actions combine at least two simple effects; permanent currency, holding and affliction cards retain their single-purpose effects.
 - The seven permanent supply piles are separate from the rotating five-offer guild market. A purchase uses one purchase and the listed coin cost, adds a card to the discard pile, and reduces stock. A guild-market purchase rotates the offer; basic piles stay in place, even if empty.
-- Card effects award renown immediately; there is no end-of-turn resource conversion. After ten rounds or a completed round with a guild at 25 renown, the highest total of renown, holding points, and negative affliction points wins. Blight costs no coins, has no play effect, and subtracts one point per owned copy. Its supply starts with ten copies per opponent (10/20/30 in a 2/3/4-player game), and effects can grant it from the shared pile.
+- Holdings are the primary source of victory points and occupy space in the deck without being playable, creating a tradeoff between scoring and improving the deck. Only Guild Chronicler (cost 6, three copies in the market) provides a small direct point bonus: one renown on play. After ten rounds, the highest total of holding points plus rare renown bonuses minus affliction penalties wins. Renown does not trigger early game completion. Blight costs no coins, has no play effect, and subtracts one point per owned copy. Its supply starts with ten copies per opponent (10/20/30 in a 2/3/4-player game), and effects can grant it from the shared pile.
 
 | Basic card | Cost | Value |
 | --- | ---: | --- |

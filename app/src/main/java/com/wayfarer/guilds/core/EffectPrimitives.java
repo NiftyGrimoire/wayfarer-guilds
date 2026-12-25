@@ -49,7 +49,10 @@ public final class EffectPrimitives {
                 List<RulesEngine.Instance> matching=new ArrayList<>();
                 for(RulesEngine.Instance card:visible)if(filter(s).accepts(card.card(),c.engine().cost(c.actor,card.card())))matching.add(card);
                 c.selectCards(matching,"Choose inspected cards",optional?0:count,count,true,cards->c.moveAll(cards,from,to,destination.equals("deckBottom")));
-            }else c.select(from,filter(s),optional?0:count,count,to==RulesEngine.Zone.DECK,
+            }else if(to==RulesEngine.Zone.TRASH)c.selectCards(c.matching(from,filter(s)),
+                    "Choose cards to trash from "+from.name().toLowerCase(Locale.ROOT),optional?0:count,count,false,
+                    cards->c.moveAll(cards,from,to,false));
+            else c.select(from,filter(s),optional?0:count,count,to==RulesEngine.Zone.DECK,
                     cards->c.moveAll(cards,from,to,destination.equals("deckBottom")));
         });
         engine.register("moveSelf",(c,s)->{

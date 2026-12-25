@@ -5,7 +5,7 @@ import static com.wayfarer.guilds.core.RulesEngine.Zone.*;
 
 /** Host-authoritative expedition policy over the reusable RulesEngine. */
 public final class Game {
-    public static final int MIN_PLAYERS=2, MAX_PLAYERS=4, MAX_ROUNDS=10, TARGET_RENOWN=25,
+    public static final int MIN_PLAYERS=2, MAX_PLAYERS=4, MAX_ROUNDS=10,
             MARKET_SIZE=5, INITIAL_ACTIONS=2, INITIAL_BUYS=2, HAND_SIZE=5;
     public enum Phase { LOBBY, PLAYING, FINISHED, ABORTED }
     public record PlayerView(int id,String name,int renown,int score,boolean scoreVisible,int deck,int discard,int hand,boolean host) {}
@@ -119,7 +119,7 @@ public final class Game {
         if(ending&&choosing()==0&&engine.active()==0){
             ending=false;RulesEngine.Turn next=engine.nextTurn(HAND_SIZE);
             if(!next.extra()&&next.player()==players.get(0).id()){
-                if(round>=MAX_ROUNDS||players.stream().anyMatch(p->engine.resource(p.id(),"renown")>=TARGET_RENOWN)){
+                if(round>=MAX_ROUNDS){
                     phase=Phase.FINISHED;
                     if(practice)message="Practice complete. Final score: "+engine.score(players.get(0).id())+" points.";
                     else{

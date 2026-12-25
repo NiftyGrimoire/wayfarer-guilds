@@ -145,7 +145,7 @@ public final class MainActivity extends Activity {
         LinearLayout p=panel(body); add(p,text("2-4 players",18,INK,true)); gap(p,8);
         add(p,text("Connect phones to the same Wi-Fi or hotspot for multiplayer, or start solo practice without a network.",15,MUTED,false));
         section("How to play");
-        add(body,text("Each turn, play currency cards freely and spend up to two actions on guild cards. Use coins for up to two purchases, from permanent basic piles or the rotating guild market. Card effects can award renown immediately. After ten rounds, or a round in which a guild reaches 25 renown, combine holding points and renown, then subtract any Blight penalties to determine the winner.",15,MUTED,false));
+        add(body,text("Each turn, play currency cards freely and spend up to two actions on guild cards. Use coins for up to two purchases, from permanent basic piles or the rotating guild market. Holdings are the main source of points, but cannot be played and take up space in your deck. Rare card effects grant bonus renown. After ten rounds, add holding points and bonus renown, then subtract any Blight penalties to determine the winner.",15,MUTED,false));
     }
     private void waiting(String message) {
         screen(false); title("Connecting",message);
@@ -429,9 +429,9 @@ public final class MainActivity extends Activity {
             r.setPadding(dp(12),dp(11),dp(12),dp(11));
             LinearLayout left=column();
             add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()&&practice==null?" · Host":""),15,INK,true));
-            if(v.phase()!=Game.Phase.LOBBY){add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));if(p.scoreVisible())add(left,text(p.renown()+" renown · "+(p.score()-p.renown())+" card points",12,MUTED,false));}
+            if(v.phase()!=Game.Phase.LOBBY){add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));if(p.scoreVisible()&&p.renown()>0)add(left,text((p.score()-p.renown())+" card points · "+p.renown()+" bonus renown",12,MUTED,false));}
             r.addView(left,new LinearLayout.LayoutParams(0,-2,1f));
-            if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.scoreVisible()?p.score()+" pts":p.renown()+" renown");
+            if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.scoreVisible()?p.score()+" pts":p.renown()>0?p.renown()+" bonus renown":"Score hidden");
             add(body,r);gap(body,5);
         }
     }

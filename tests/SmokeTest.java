@@ -57,17 +57,17 @@ public class SmokeTest {
         check(lv.players().get(0).renown()==3&&lv.players().get(0).score()==5,"No automatic Insight conversion");
         System.out.println("PASS: Insight inactive; direct renown remains immediate");
         // Each current guild action pairs two benefits. Exercise the actual catalog through the engine.
-        record GuildBonus(String id,int draws,int coins,int actions,int buys,int renown){}
+        record GuildBonus(String id,int draws,int coins,int actions,int buys,int renown,boolean trash){}
         List<GuildBonus> expectedBonuses=List.of(
-            new GuildBonus("trail-journal",1,0,1,0,0),
-            new GuildBonus("ridge-scout",1,0,0,1,0),
-            new GuildBonus("forager",0,2,0,1,0),
-            new GuildBonus("cartographer",1,1,0,0,0),
-            new GuildBonus("caravan-trader",0,3,0,0,1),
-            new GuildBonus("archive-keeper",0,0,1,0,1),
-            new GuildBonus("frontier-envoy",0,2,0,0,2),
-            new GuildBonus("mountain-guide",2,1,0,0,0),
-            new GuildBonus("guild-chronicler",1,0,0,0,3));
+            new GuildBonus("trail-journal",1,0,1,0,0,false),
+            new GuildBonus("ridge-scout",1,0,0,1,0,false),
+            new GuildBonus("forager",0,2,0,1,0,false),
+            new GuildBonus("cartographer",1,1,0,0,0,false),
+            new GuildBonus("caravan-trader",1,3,0,0,0,false),
+            new GuildBonus("archive-keeper",1,0,0,0,0,true),
+            new GuildBonus("frontier-envoy",0,2,1,1,0,false),
+            new GuildBonus("mountain-guide",2,1,0,0,0,false),
+            new GuildBonus("guild-chronicler",2,0,0,0,1,false));
         check(catalog.cards().stream().filter(c->c.types.contains("action")).count()==expectedBonuses.size(),"Every current action has an effect fixture");
         for(GuildBonus bonus:expectedBonuses){
             RulesEngine rules=new RulesEngine(catalog,new Random(17));
@@ -80,12 +80,33 @@ public class SmokeTest {
                 &&rules.resource(1,"actions")==1+bonus.actions()
                 &&rules.resource(1,"buys")==2+bonus.buys()
                 &&rules.resource(1,"renown")==bonus.renown(),"Guild action effects: "+bonus.id());
-            int benefits=0;
+            RulesEngine.Choice pending=rules.pendingChoice(1);
+            if(bonus.trash()){
+                check(pending!=null&&pending.min()==0&&pending.max()==1&&pending.prompt().contains("trash"),"Archive offers optional trash after draw");
+                RulesEngine.Instance drawn=rules.zone(1,RulesEngine.Zone.HAND).get(0);
+                rules.submit(1,pending.id(),List.of(Long.toString(drawn.id())));
+                check(rules.zone(1,RulesEngine.Zone.TRASH).contains(drawn)&&rules.zone(1,RulesEngine.Zone.HAND).isEmpty(),"Archive thins the deck");
+            }else check(pending==null,"Simple action resolves immediately");
+            int benefits=bonus.trash()?1:0;
             for(int value:new int[]{bonus.draws(),bonus.coins(),bonus.actions(),bonus.buys(),bonus.renown()})
                 if(value>0)benefits++;
             check(benefits>=2,"At least two benefits: "+bonus.id());
         }
-        System.out.println("PASS: all nine current guild actions grant two simple benefits");
+        check(catalog.byId("guild-chronicler").marketCopies==3&&catalog.cards().stream()
+            .filter(c->c.onPlay.stream().anyMatch(e->e.number("renown",0)>0)).count()==1,"Only the scarce Chronicler grants direct points");
+        RulesEngine optionalTrash=new RulesEngine(catalog,new Random(17));optionalTrash.addPlayer(1);
+        RulesEngine.Instance archive=optionalTrash.seed(1,"archive-keeper",RulesEngine.Zone.HAND);
+        RulesEngine.Instance keep=optionalTrash.seed(1,"provision-pack",RulesEngine.Zone.DECK);
+        optionalTrash.play(1,archive.id(),1,false);
+        optionalTrash.submit(1,optionalTrash.pendingChoice(1).id(),List.of());
+        check(optionalTrash.zone(1,RulesEngine.Zone.HAND).contains(keep)&&optionalTrash.zone(1,RulesEngine.Zone.TRASH).isEmpty(),"Optional trash may be skipped");
+        CardCatalog highRenown=CardCatalog.parse(activeCatalog.replaceFirst("\"coins\": 1","\"coins\": 1, \"renown\": 30"));
+        PracticeSession longGame=new PracticeSession(highRenown,"Solo bonus",new Random(17));
+        Game.View hv=longGame.view();hv=longGame.action("PLAY",hv.revision(),currency(hv));
+        check(hv.players().get(0).score()==32,"Rare renown still scores as a bonus");
+        hv=longGame.action("END",hv.revision(),0);
+        check(hv.phase()==Game.Phase.PLAYING&&hv.round()==2,"Bonus Renown does not end game early");
+        System.out.println("PASS: guild action benefits, optional deck thinning, scarce renown and fixed round limit");
         // Pure rules validation, deterministic.
         Game game=new Game(catalog,new Random(17));
         int a=game.join("Alice",true), b=game.join("Bob",false);
@@ -178,9 +199,13 @@ public class SmokeTest {
                     if(active.latest==null||active.latest.revision()<v.revision())active.revision(v.revision());
                     v=active.latest;
                     int actions=0;
-                    while(playable(v)>=0){
+                    while(v.choice()!=null||playable(v)>=0){
                         check(++actions<100,"Finite hand play");
-                        active.action("PLAY",v.revision(),playable(v));v=active.revision(v.revision()+1);
+                        if(v.choice()!=null){
+                            check(v.choice().min()==0,"Current catalog offers an optional choice");
+                            active.client.choose(v.revision(),v.choice().id(),List.of());
+                        }else active.action("PLAY",v.revision(),playable(v));
+                        v=active.revision(v.revision()+1);
                     }
                     for(int i=0;i<v.market().size();i++){
                         if(v.coins()>=v.market().get(i).cost()&&v.market().get(i).copies()>0&&v.buys()>0){
