@@ -144,11 +144,12 @@
         "ally"
       ],
       "starterCopies": 1,
-      "description": "Draw 1",
+      "description": "Draw 1; +1 purchase",
       "play": [
         {
           "effect": "bonus",
-          "cards": 1
+          "cards": 1,
+          "buys": 1
         }
       ]
     },
@@ -161,11 +162,12 @@
         "ally"
       ],
       "marketCopies": 7,
-      "description": "2 coins",
+      "description": "2 coins; +1 purchase",
       "play": [
         {
           "effect": "bonus",
-          "coins": 2
+          "coins": 2,
+          "buys": 1
         }
       ]
     },
@@ -197,11 +199,12 @@
         "ally"
       ],
       "marketCopies": 7,
-      "description": "3 coins",
+      "description": "3 coins; 1 renown",
       "play": [
         {
           "effect": "bonus",
-          "coins": 3
+          "coins": 3,
+          "renown": 1
         }
       ]
     },
@@ -215,11 +218,12 @@
         "knowledge"
       ],
       "marketCopies": 7,
-      "description": "1 renown",
+      "description": "1 renown; +1 action",
       "play": [
         {
           "effect": "bonus",
-          "renown": 1
+          "renown": 1,
+          "actions": 1
         }
       ]
     },

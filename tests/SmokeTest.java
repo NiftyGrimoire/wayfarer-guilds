@@ -56,6 +56,36 @@ public class SmokeTest {
         lv=legacyPractice.action("END",lv.revision(),0);
         check(lv.players().get(0).renown()==3&&lv.players().get(0).score()==5,"No automatic Insight conversion");
         System.out.println("PASS: Insight inactive; direct renown remains immediate");
+        // Each current guild action pairs two benefits. Exercise the actual catalog through the engine.
+        record GuildBonus(String id,int draws,int coins,int actions,int buys,int renown){}
+        List<GuildBonus> expectedBonuses=List.of(
+            new GuildBonus("trail-journal",1,0,1,0,0),
+            new GuildBonus("ridge-scout",1,0,0,1,0),
+            new GuildBonus("forager",0,2,0,1,0),
+            new GuildBonus("cartographer",1,1,0,0,0),
+            new GuildBonus("caravan-trader",0,3,0,0,1),
+            new GuildBonus("archive-keeper",0,0,1,0,1),
+            new GuildBonus("frontier-envoy",0,2,0,0,2),
+            new GuildBonus("mountain-guide",2,1,0,0,0),
+            new GuildBonus("guild-chronicler",1,0,0,0,3));
+        check(catalog.cards().stream().filter(c->c.types.contains("action")).count()==expectedBonuses.size(),"Every current action has an effect fixture");
+        for(GuildBonus bonus:expectedBonuses){
+            RulesEngine rules=new RulesEngine(catalog,new Random(17));
+            rules.addPlayer(1);rules.startTurn(new RulesEngine.Turn(1,0,false),2,2);
+            RulesEngine.Instance card=rules.seed(1,bonus.id(),RulesEngine.Zone.HAND);
+            for(int i=0;i<3;i++)rules.seed(1,"provision-pack",RulesEngine.Zone.DECK);
+            rules.play(1,card.id(),1,true);
+            check(rules.zone(1,RulesEngine.Zone.HAND).size()==bonus.draws()
+                &&rules.resource(1,"coins")==bonus.coins()
+                &&rules.resource(1,"actions")==1+bonus.actions()
+                &&rules.resource(1,"buys")==2+bonus.buys()
+                &&rules.resource(1,"renown")==bonus.renown(),"Guild action effects: "+bonus.id());
+            int benefits=0;
+            for(int value:new int[]{bonus.draws(),bonus.coins(),bonus.actions(),bonus.buys(),bonus.renown()})
+                if(value>0)benefits++;
+            check(benefits>=2,"At least two benefits: "+bonus.id());
+        }
+        System.out.println("PASS: all nine current guild actions grant two simple benefits");
         // Pure rules validation, deterministic.
         Game game=new Game(catalog,new Random(17));
         int a=game.join("Alice",true), b=game.join("Bob",false);
