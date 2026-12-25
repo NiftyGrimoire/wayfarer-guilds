@@ -4,6 +4,10 @@
 
 The Android app reads `app/src/main/assets/cards.json`. Cards have stable local IDs, names, costs, types, setup copy counts, a display description, and a short ordered `play` list. Optional `triggers` and `score` are for the advanced rules engine.
 
+The bundled catalog is the **Dominion base game, second edition** set: 7 Base cards plus 26 Kingdom cards (33 total). Each game uses the 7 Base piles and 10 randomly chosen Kingdom piles; all cards are playable through `core/Game` and the LAN protocol. The catalog limit is 128 cards and the copy-count heuristic accepts the full set (up to 512 weighted by starter copies).
+
+A generic card definition looks like this (the example is original and is not in the bundled catalog):
+
 ```json
 {
   "id": "moonlit-ritual",
@@ -20,7 +24,7 @@ The Android app reads `app/src/main/assets/cards.json`. Cards have stable local 
 }
 ```
 
-This example is original, and can be loaded by the advanced kernel. It is not in the original rotating-market catalog, whose existing rules use only immediate bonuses. JSON is data; a Java handler is responsible for actual game logic. Card-specific behavior should be composed from the primitives in Java and registered by name, rather than adding a JSON expression language.
+JSON is data; a Java handler is responsible for actual game logic. Card-specific behavior is composed from the primitives in Java and registered by name, rather than adding a JSON expression language. The bundled Dominion catalog uses both the `bonus` handler and Dominion-specific handlers below.
 
 ## Built-in play effect handlers
 
@@ -60,6 +64,27 @@ Valid physical zones: hand, deck, discard, play, setAside, trash. The deck is re
 
 Additional Java-only composition primitives on `RulesEngine.Context`: private or public reveal, exact-instance selection, selectCards for a visible candidate list, ordered selection, moveAll, transfer between players, callback continuation, access to the event source/target, scoped context for another player, pile filters and counter lookup. Register named custom handlers via `RulesEngine.register`.
 
+## Dominion base game second edition handlers
+
+`core/DominionEffects.java` registers the card-specific handlers used by the bundled catalog. The rest of the Dominion cards are expressed directly in JSON with `bonus`, `gain`, `move`, `attack`, `eachPlayer`, `trashForGain`, `playAgain`, and score handlers.
+
+| Handler | Card behavior |
+|---|---|
+| merchant | Merchant: +1 card, +1 action |
+| merchantSilver | Triggered after playing Silver: the first Silver each turn gives +1 coin per Merchant in the player's play area |
+| cellar | Choose any number of cards in hand, discard them, then draw that many |
+| vassal | Reveal and discard the top card of the deck; if it is an Action, the player may play it |
+| moneylender | May trash a Copper from hand; if trashed, +3 coins |
+| poacher | Discard one card per empty Supply pile (up to the number of cards in hand) |
+| discardDownTo | Militia attack: discard down to the configured hand size |
+| bureaucratAttack | Bureaucrat attack: choose and reveal a Victory card from hand and put it on top of the deck, or reveal a hand with no Victory cards |
+| banditAttack | Bandit attack: reveal the top 2 cards, trash a revealed non-Copper Treasure (choosing if needed), and discard the rest |
+| library | Draw until 7 cards in hand; each Action drawn may be set aside and is discarded after drawing finishes |
+| sentry | Look at the top 2 cards; trash any, discard any, then order the rest on top |
+| revealSelf | Reveal the trigger's source card (used by Moat's reaction) |
+
+Merchant timing is tracked with a per-player turn token so only the first Silver played each turn triggers the bonus. Moat uses an optional `attack`/`before` trigger in hand with `revealSelf` and `cancelAttack`.
+
 ## Events, choices and scoring
 
 A card may have triggers with event (play, gain, buy, trash, discard, attack, turnStart, turnEnd), timing (before/after), zone, scope (self or any), optional, effects. Scope defaults to self for card events and any for attack/turn events. Before-event triggers resolve before the event's effect body; after triggers resolve after it. Buy reserves a card and spends resources, then resolves its event and gain; gain before handles the period before placement. Attack reactions cancel only the target's own attack. The choice queue serializes resolution, checks player, choice ID, option identities, uniqueness and bounds, and resumes after acceptance.
@@ -68,9 +93,10 @@ End-game scoring supports fixed, pointsPerOwned, pointsPerDistinctName, and poin
 
 ## Current integration and boundaries
 
-- The existing Android UI/LAN game uses the compact bundled catalog with immediate bonuses. Clients negotiate protocol WAYFARER/2 and the catalog SHA-256 fingerprint before joining, and snapshots encode stable card IDs rather than enum names.
-- The advanced kernel is a pure Java module with an authoritative in-memory state, resumable choices, explicit reveal audiences and event hooks. Its tests use original fixtures. It is not yet connected to the Android choice UI or the LAN wire protocol. Do not transmit reveal records or pending choices to unintended players.
-- This is a broad toolbox for future original or user-designed card rules, not a card-by-card compatibility certification for any published game. Specific timing, replacement effects, unusual cost/turn restrictions, interactions, and exact ruleset policies need to be installed and tested as Java handlers. The existing compact card loader validates structure and IDs; the advanced engine validates handler names, and handlers check parameter types when executed.
-- Next: expose the advanced state as personalized network snapshots, add a choice command carrying choice ID and selected option IDs, drive a native choice UI, build the turn/ruleset policy around the kernel, and run complete LAN integration tests.
+- `core/Game.java` uses the advanced kernel as the authoritative Dominion state. It installs the bundled 33-card catalog, sets up 7 Base piles plus 10 random Kingdom piles with player-count-adjusted Victory/Curse/Copper counts, enforces Action then Buy phases (Treasures only before buying; Actions not playable in the Buy phase), resolves all card effects and choices, and scores with the catalog's `score` handlers. Attacks, Moat reactions, Merchant/Silver timing, and all 26 Kingdom cards are driven by JSON specs and `DominionEffects`.
+- LAN clients negotiate protocol `WAYFARER/3` and the catalog SHA-256 fingerprint before joining. Snapshots include supply piles with remaining counts, turn resources, phase (`ACTION`/`BUY`), whether a purchase has been made, a `busy` flag for pending choices, played cards, and only the viewer's own hand and pending choice. The `CHOOSE` action carries revision, choice ID, and selected option IDs. Clients receive personalized state after every accepted action; invalid/stale actions receive an error and fresh state.
+- `RulesEngine` validates all catalog handler names, including nested `effects`, `choose` option effects, `met`/`unmet`, and `reward` specs, and validates score handler names. Reveal records exist in the kernel and are covered by tests, but the current wire state does not transmit them; `Game` drains them after each action so memory stays bounded. Public reveals and private look information are therefore not yet shown to clients beyond the choices they drive.
+- This is a base-game implementation. It does not include expansion cards or an exhaustive interaction engine beyond the base set; specific timing, replacement effects, unusual costs, and custom card sets should be implemented and tested as Java handlers. The kernel's `Context` remains the extension point for composed handlers.
+- Tests: `tests/RulesTest.java` covers kernel primitives, attacks/reactions, choice authorization, cost changes, triggers, tokens, scoring, reveals, ordered deck moves, trash recovery, repeated plays, reveal-until, delayed returns, extra turns, and custom handlers. `tests/DominionTest.java` covers catalog validation and card-by-card Dominion behavior. `tests/SmokeTest.java` covers a real TCP two-player game through game end, four-player capacity/disconnect handling, and a deterministic TCP `CHOOSE`/busy/private-choice flow.
 
-Run `tests/run.ps1` with JDK 17 (or `tests/run.sh` on Linux/macOS). The rule tests cover attack/reaction windows, choice authorization, temporary cost changes, gains and buy triggers, tokens, scoring, private reveal, ordered deck moves, trash recovery, repeated plays, reveal-until and delayed return, additional turns, and custom handlers.
+Run `tests/run.ps1` with JDK 17 (or `tests/run.sh` on Linux/macOS).

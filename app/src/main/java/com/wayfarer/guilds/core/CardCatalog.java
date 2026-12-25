@@ -61,7 +61,7 @@ public final class CardCatalog {
                 throw new IllegalArgumentException("Duplicate card ID "+id);
             starters+=start;market+=copies;
         }
-        if(cards.isEmpty()||cards.size()>128||starters<5||starters>30||market<5||market+starters*4>256)
+        if(cards.isEmpty()||cards.size()>128||starters<5||starters>30||market<5||market+starters*4>512)
             throw new IllegalArgumentException("Invalid catalog size or starting deck");
         return new CardCatalog(cards,hash(data.replace("\r\n","\n")));
     }

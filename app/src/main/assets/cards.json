@@ -1,173 +1,423 @@
 {
   "schemaVersion": 1,
-  "catalogId": "wayfarer-guilds",
+  "catalogId": "dominion-second-edition-base",
   "cards": [
     {
-      "id": "provision-pack",
-      "name": "Provision Pack",
+      "id": "copper",
+      "name": "Copper",
       "cost": 0,
-      "types": [
-        "equipment"
-      ],
-      "starterCopies": 6,
-      "description": "1 supply",
+      "types": ["treasure"],
+      "starterCopies": 7,
+      "marketCopies": 60,
+      "description": "Treasure: +1 coin.",
       "play": [
-        {
-          "effect": "bonus",
-          "supplies": 1
-        }
+        { "effect": "bonus", "coins": 1 }
       ]
     },
     {
-      "id": "trail-journal",
-      "name": "Trail Journal",
-      "cost": 0,
-      "types": [
-        "knowledge"
-      ],
-      "starterCopies": 3,
-      "description": "1 insight",
-      "play": [
-        {
-          "effect": "bonus",
-          "insight": 1
-        }
-      ]
-    },
-    {
-      "id": "ridge-scout",
-      "name": "Ridge Scout",
-      "cost": 0,
-      "types": [
-        "ally"
-      ],
-      "starterCopies": 1,
-      "description": "Draw 1",
-      "play": [
-        {
-          "effect": "bonus",
-          "cards": 1
-        }
-      ]
-    },
-    {
-      "id": "forager",
-      "name": "Forager",
-      "cost": 2,
-      "types": [
-        "ally"
-      ],
-      "marketCopies": 7,
-      "description": "2 supplies",
-      "play": [
-        {
-          "effect": "bonus",
-          "supplies": 2
-        }
-      ]
-    },
-    {
-      "id": "cartographer",
-      "name": "Cartographer",
+      "id": "silver",
+      "name": "Silver",
       "cost": 3,
-      "types": [
-        "ally",
-        "knowledge"
-      ],
-      "marketCopies": 7,
-      "description": "2 insight; draw 1",
+      "types": ["treasure"],
+      "marketCopies": 40,
+      "description": "Treasure: +2 coins.",
       "play": [
+        { "effect": "bonus", "coins": 2 }
+      ],
+      "triggers": [
         {
-          "effect": "bonus",
-          "insight": 2,
-          "cards": 1
+          "event": "play",
+          "timing": "after",
+          "zone": "play",
+          "scope": "self",
+          "effects": [{ "effect": "merchantSilver" }]
         }
       ]
     },
     {
-      "id": "caravan-trader",
-      "name": "Caravan Trader",
-      "cost": 4,
-      "types": [
-        "ally"
-      ],
-      "marketCopies": 7,
-      "description": "3 supplies",
-      "play": [
-        {
-          "effect": "bonus",
-          "supplies": 3
-        }
-      ]
-    },
-    {
-      "id": "archive-keeper",
-      "name": "Archive Keeper",
-      "cost": 4,
-      "types": [
-        "ally",
-        "knowledge"
-      ],
-      "marketCopies": 7,
-      "description": "3 insight",
-      "play": [
-        {
-          "effect": "bonus",
-          "insight": 3
-        }
-      ]
-    },
-    {
-      "id": "frontier-envoy",
-      "name": "Frontier Envoy",
-      "cost": 5,
-      "types": [
-        "ally"
-      ],
-      "marketCopies": 7,
-      "description": "1 supply; 1 insight; 2 renown",
-      "play": [
-        {
-          "effect": "bonus",
-          "supplies": 1,
-          "insight": 1,
-          "renown": 2
-        }
-      ]
-    },
-    {
-      "id": "mountain-guide",
-      "name": "Mountain Guide",
-      "cost": 5,
-      "types": [
-        "ally"
-      ],
-      "marketCopies": 7,
-      "description": "1 supply; draw 2",
-      "play": [
-        {
-          "effect": "bonus",
-          "supplies": 1,
-          "cards": 2
-        }
-      ]
-    },
-    {
-      "id": "guild-chronicler",
-      "name": "Guild Chronicler",
+      "id": "gold",
+      "name": "Gold",
       "cost": 6,
-      "types": [
-        "ally",
-        "knowledge"
-      ],
-      "marketCopies": 7,
-      "description": "2 insight; 3 renown",
+      "types": ["treasure"],
+      "marketCopies": 30,
+      "description": "Treasure: +3 coins.",
+      "play": [
+        { "effect": "bonus", "coins": 3 }
+      ]
+    },
+    {
+      "id": "estate",
+      "name": "Estate",
+      "cost": 2,
+      "types": ["victory"],
+      "starterCopies": 3,
+      "marketCopies": 12,
+      "description": "Victory: worth 1 victory point.",
+      "play": [],
+      "score": { "effect": "fixed", "points": 1 }
+    },
+    {
+      "id": "duchy",
+      "name": "Duchy",
+      "cost": 5,
+      "types": ["victory"],
+      "marketCopies": 12,
+      "description": "Victory: worth 3 victory points.",
+      "play": [],
+      "score": { "effect": "fixed", "points": 3 }
+    },
+    {
+      "id": "province",
+      "name": "Province",
+      "cost": 8,
+      "types": ["victory"],
+      "marketCopies": 12,
+      "description": "Victory: worth 6 victory points.",
+      "play": [],
+      "score": { "effect": "fixed", "points": 6 }
+    },
+    {
+      "id": "curse",
+      "name": "Curse",
+      "cost": 0,
+      "types": ["curse"],
+      "marketCopies": 30,
+      "description": "Curse: worth -1 victory point.",
+      "play": [],
+      "score": { "effect": "fixed", "points": -1 }
+    },
+    {
+      "id": "artisan",
+      "name": "Artisan",
+      "cost": 6,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "Gain a card costing up to 5 to your hand. Put a card from your hand on top of your deck.",
+      "play": [
+        { "effect": "gain", "maxCost": 5, "destination": "hand" },
+        { "effect": "move", "from": "hand", "to": "deckTop", "count": 1 }
+      ]
+    },
+    {
+      "id": "bandit",
+      "name": "Bandit",
+      "cost": 5,
+      "types": ["action", "attack"],
+      "marketCopies": 10,
+      "description": "Gain a Gold. Each other player reveals the top 2 cards of their deck, trashes a revealed Treasure other than Copper, and discards the rest.",
+      "play": [
+        { "effect": "gain", "id": "gold", "destination": "discard" },
+        {
+          "effect": "attack",
+          "effects": [{ "effect": "banditAttack" }]
+        }
+      ]
+    },
+    {
+      "id": "bureaucrat",
+      "name": "Bureaucrat",
+      "cost": 4,
+      "types": ["action", "attack"],
+      "marketCopies": 10,
+      "description": "Gain a Silver onto your deck. Each other player reveals a Victory card from hand and puts it onto their deck, or reveals a hand with no Victory cards.",
+      "play": [
+        { "effect": "gain", "id": "silver", "destination": "deckTop" },
+        {
+          "effect": "attack",
+          "effects": [{ "effect": "bureaucratAttack" }]
+        }
+      ]
+    },
+    {
+      "id": "cellar",
+      "name": "Cellar",
+      "cost": 2,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+1 action. Discard any number of cards, then draw that many.",
+      "play": [
+        { "effect": "bonus", "actions": 1 },
+        { "effect": "cellar" }
+      ]
+    },
+    {
+      "id": "chapel",
+      "name": "Chapel",
+      "cost": 2,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "Trash up to 4 cards from your hand.",
+      "play": [
+        { "effect": "move", "from": "hand", "to": "trash", "count": 4, "optional": true }
+      ]
+    },
+    {
+      "id": "council-room",
+      "name": "Council Room",
+      "cost": 5,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+4 cards, +1 buy. Each other player draws a card.",
+      "play": [
+        { "effect": "bonus", "cards": 4, "buys": 1 },
+        {
+          "effect": "eachPlayer",
+          "includeSelf": false,
+          "effects": [{ "effect": "bonus", "cards": 1 }]
+        }
+      ]
+    },
+    {
+      "id": "festival",
+      "name": "Festival",
+      "cost": 5,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+2 actions, +1 buy, +2 coins.",
+      "play": [
+        { "effect": "bonus", "actions": 2, "buys": 1, "coins": 2 }
+      ]
+    },
+    {
+      "id": "gardens",
+      "name": "Gardens",
+      "cost": 4,
+      "types": ["victory"],
+      "marketCopies": 12,
+      "description": "Victory: worth 1 victory point per 10 cards in your deck, rounded down.",
+      "play": [],
+      "score": { "effect": "pointsPerOwned", "per": 10, "points": 1 }
+    },
+    {
+      "id": "harbinger",
+      "name": "Harbinger",
+      "cost": 3,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+1 card, +1 action. You may put a card from your discard pile onto your deck.",
+      "play": [
+        { "effect": "bonus", "cards": 1, "actions": 1 },
+        { "effect": "move", "from": "discard", "to": "deckTop", "count": 1, "optional": true }
+      ]
+    },
+    {
+      "id": "laboratory",
+      "name": "Laboratory",
+      "cost": 5,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+2 cards, +1 action.",
+      "play": [
+        { "effect": "bonus", "cards": 2, "actions": 1 }
+      ]
+    },
+    {
+      "id": "library",
+      "name": "Library",
+      "cost": 5,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "Draw until you have 7 cards in hand. You may set aside Action cards drawn this way; discard them afterwards.",
+      "play": [
+        { "effect": "library" }
+      ]
+    },
+    {
+      "id": "market",
+      "name": "Market",
+      "cost": 5,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+1 card, +1 action, +1 buy, +1 coin.",
+      "play": [
+        { "effect": "bonus", "cards": 1, "actions": 1, "buys": 1, "coins": 1 }
+      ]
+    },
+    {
+      "id": "merchant",
+      "name": "Merchant",
+      "cost": 3,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+1 card, +1 action. The first time you play a Silver each turn, +1 coin per Merchant you have in play.",
+      "play": [
+        { "effect": "merchant" }
+      ]
+    },
+    {
+      "id": "militia",
+      "name": "Militia",
+      "cost": 4,
+      "types": ["action", "attack"],
+      "marketCopies": 10,
+      "description": "+2 coins. Each other player discards down to 3 cards in hand.",
+      "play": [
+        { "effect": "bonus", "coins": 2 },
+        {
+          "effect": "attack",
+          "effects": [{ "effect": "discardDownTo", "count": 3 }]
+        }
+      ]
+    },
+    {
+      "id": "mine",
+      "name": "Mine",
+      "cost": 5,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "You may trash a Treasure from your hand. Gain a Treasure costing up to 3 more than it to your hand.",
       "play": [
         {
-          "effect": "bonus",
-          "insight": 2,
-          "renown": 3
+          "effect": "trashForGain",
+          "type": "treasure",
+          "gainType": "treasure",
+          "costIncrease": 3,
+          "optional": true,
+          "destination": "hand"
         }
+      ]
+    },
+    {
+      "id": "moat",
+      "name": "Moat",
+      "cost": 2,
+      "types": ["action", "reaction"],
+      "marketCopies": 10,
+      "description": "+2 cards. When another player plays an Attack card, you may reveal this from your hand to be unaffected by it.",
+      "play": [
+        { "effect": "bonus", "cards": 2 }
+      ],
+      "triggers": [
+        {
+          "event": "attack",
+          "timing": "before",
+          "zone": "hand",
+          "scope": "any",
+          "optional": true,
+          "effects": [
+            { "effect": "revealSelf" },
+            { "effect": "cancelAttack" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "moneylender",
+      "name": "Moneylender",
+      "cost": 4,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "You may trash a Copper from your hand. If you do, +3 coins.",
+      "play": [
+        { "effect": "moneylender" }
+      ]
+    },
+    {
+      "id": "poacher",
+      "name": "Poacher",
+      "cost": 4,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+1 card, +1 action, +1 coin. Discard a card per empty Supply pile.",
+      "play": [
+        { "effect": "bonus", "cards": 1, "actions": 1, "coins": 1 },
+        { "effect": "poacher" }
+      ]
+    },
+    {
+      "id": "remodel",
+      "name": "Remodel",
+      "cost": 4,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "Trash a card from your hand. Gain a card costing up to 2 more than it.",
+      "play": [
+        { "effect": "trashForGain", "costIncrease": 2, "destination": "discard" }
+      ]
+    },
+    {
+      "id": "sentry",
+      "name": "Sentry",
+      "cost": 5,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+1 card, +1 action. Look at the top 2 cards of your deck. Trash and/or discard any number of them, then put the rest back on top in any order.",
+      "play": [
+        { "effect": "bonus", "cards": 1, "actions": 1 },
+        { "effect": "sentry" }
+      ]
+    },
+    {
+      "id": "smithy",
+      "name": "Smithy",
+      "cost": 4,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+3 cards.",
+      "play": [
+        { "effect": "bonus", "cards": 3 }
+      ]
+    },
+    {
+      "id": "throne-room",
+      "name": "Throne Room",
+      "cost": 4,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "You may play an Action card from your hand twice.",
+      "play": [
+        { "effect": "playAgain", "from": "hand", "type": "action", "times": 2, "optional": true }
+      ]
+    },
+    {
+      "id": "vassal",
+      "name": "Vassal",
+      "cost": 3,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+2 coins. Discard the top card of your deck. If it is an Action card, you may play it.",
+      "play": [
+        { "effect": "bonus", "coins": 2 },
+        { "effect": "vassal" }
+      ]
+    },
+    {
+      "id": "village",
+      "name": "Village",
+      "cost": 3,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "+1 card, +2 actions.",
+      "play": [
+        { "effect": "bonus", "cards": 1, "actions": 2 }
+      ]
+    },
+    {
+      "id": "witch",
+      "name": "Witch",
+      "cost": 5,
+      "types": ["action", "attack"],
+      "marketCopies": 10,
+      "description": "+2 cards. Each other player gains a Curse.",
+      "play": [
+        { "effect": "bonus", "cards": 2 },
+        {
+          "effect": "attack",
+          "effects": [
+            { "effect": "gain", "id": "curse", "destination": "discard" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "workshop",
+      "name": "Workshop",
+      "cost": 3,
+      "types": ["action"],
+      "marketCopies": 10,
+      "description": "Gain a card costing up to 4.",
+      "play": [
+        { "effect": "gain", "maxCost": 4, "destination": "discard" }
       ]
     }
   ]

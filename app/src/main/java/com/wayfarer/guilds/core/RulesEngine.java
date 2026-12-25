@@ -63,6 +63,7 @@ public final class RulesEngine {
     public RulesEngine(CardCatalog catalog,Random random) {
         this.catalog=Objects.requireNonNull(catalog);this.random=Objects.requireNonNull(random);
         EffectPrimitives.install(this);
+        DominionEffects.install(this);
     }
     public CardCatalog catalog(){return catalog;}
     public void register(String name,Handler handler){
@@ -79,8 +80,14 @@ public final class RulesEngine {
         }
     }
     private void validateEffects(List<EffectSpec> effects){
-        for(EffectSpec e:effects){require(handlers.containsKey(e.effect()),"Unknown effect handler "+e.effect());
+            for(EffectSpec e:effects){require(handlers.containsKey(e.effect()),"Unknown effect handler "+e.effect());
             if(e.parameters().containsKey("effects"))validateEffects(e.effects("effects"));
+            for(String key:Arrays.asList("met","unmet","reward")) {
+                Object nested=e.parameters().get(key);
+                if(nested instanceof Map && ((Map<?,?>)nested).containsKey("effect"))
+                    validateEffects(Collections.singletonList(EffectSpec.from(nested)));
+                else if(nested instanceof List) validateEffects(e.effects(key));
+            }
             if(e.effect().equals("choose"))for(Object opt:Json.array(e.parameters().get("options"),"options")){
                 for(Object spec:Json.array(Json.object(opt,"option").get("effects"),"effects"))validateEffects(Collections.singletonList(EffectSpec.from(spec)));
             }
@@ -93,8 +100,13 @@ public final class RulesEngine {
         idle();catalog.byId(id);require(copies>=0&&copies<=256,"Invalid pile size");supply.put(id,copies);
     }
     public int pile(String id){return supply.getOrDefault(id,0);}
+    public List<String> supplyIds(){return Collections.unmodifiableList(new ArrayList<>(supply.keySet()));}
+    public int emptySupplyPiles(){int empty=0;for(int count:supply.values())if(count==0)empty++;return empty;}
     public int resource(int player,String name){return player(player).resources.getOrDefault(name,0);}
     public int token(int player,String name){return player(player).tokens.getOrDefault(name,0);}
+    public int turnCount(int player){return player(player).turns;}
+    public boolean busy(){return pending!=null||pumping||!queue.isEmpty()||failed;}
+    public void drawCards(int player,int count){idle();player(player);require(count>=0&&count<=256,"Invalid draw count");drawTo(actorContext(player),count);}
     public int pileToken(String id,String name){return pileTokens.getOrDefault(id,Collections.emptyMap()).getOrDefault(name,0);}
     public List<Instance> zone(int owner,Zone zone){return Collections.unmodifiableList(new ArrayList<>(list(owner,zone)));}
     public List<Instance> owned(int owner){
@@ -315,9 +327,14 @@ public final class RulesEngine {
             else rawMove(actor,from,actor,to,card,bottom);
         }
         public void moveAll(List<Instance> cards,Zone from,Zone to,boolean bottom){
-            // First selected is topmost for top-deck moves. Execute in user order for other moves.
-            List<Instance> ordered=new ArrayList<>(cards);if(to==Zone.DECK&&!bottom)Collections.reverse(ordered);
-            for(int i=ordered.size()-1;i>=0;i--){Instance card=ordered.get(i);queue.addFirst(()->move(card,from,to,bottom));}
+            // First selected is topmost for top-deck moves. Queue insertion is reversed
+            // because the resolver executes the deque from the front.
+            List<Instance> execution=new ArrayList<>(cards);
+            if(to==Zone.DECK&&!bottom) Collections.reverse(execution);
+            for(int i=execution.size()-1;i>=0;i--) {
+                Instance card=execution.get(i);
+                queue.addFirst(()->move(card,from,to,bottom));
+            }
         }
         public void gain(String id,Zone destination,boolean bottom){
             require(destination!=Zone.TRASH&&pile(id)>0,"Card unavailable");Card card=catalog.byId(id);

@@ -37,12 +37,20 @@ public final class RulesTest {
     }
     public static void main(String[] args)throws Exception{
         CardCatalog real;try(InputStream data=Files.newInputStream(Path.of("app/src/main/assets/cards.json"))){real=CardCatalog.load(data);}
-        check(real.cards().size()==10,"Migrated original catalog");
-        check(real.byId("provision-pack").starterCopies==6,"Starter count retained");
+        check(real.cards().size()==33,"Dominion base game second edition catalog");
+        check(real.byId("copper").starterCopies==7&&real.byId("estate").starterCopies==3,"Starter counts retained");
+        check(real.byId("copper").marketCopies==60,"Copper catalog count retained");
+        check(real.byId("province").cost==8&&real.byId("witch").cost==5,"Card costs match Dominion second edition");
+        new RulesEngine(real,new Random(27)).validateCatalogHandlers();
         rejects(()->CardCatalog.parse(FIXTURE.replace("\"id\":\"ward\"","\"id\":\"ember\"")),"Duplicate IDs accepted");
         rejects(()->CardCatalog.parse(FIXTURE.replace("\"schemaVersion\":1","\"schemaVersion\":1,\"schemaVersion\":1")),"Duplicate keys accepted");
         CardCatalog unknown=CardCatalog.parse(FIXTURE.replace("\"effect\":\"bonus\"","\"effect\":\"unknown\""));
         rejects(()->new RulesEngine(unknown,new Random()).validateCatalogHandlers(),"Unknown handler accepted");
+        CardCatalog bonusParameter=CardCatalog.parse(FIXTURE.replace(
+                "\"effect\":\"bonus\",\"coins\":2",
+                "\"effect\":\"discardForBonus\",\"reward\":{\"coins\":2}"));
+        new RulesEngine(bonusParameter,new Random()).validateCatalogHandlers();
+        System.out.println("PASS: nested effect validation preserves bonus parameters");
 
         RulesEngine battle=engine(3);
         RulesEngine.Instance storm=battle.seed(1,"storm",RulesEngine.Zone.HAND);

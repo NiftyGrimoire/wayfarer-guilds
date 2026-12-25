@@ -41,6 +41,9 @@ public final class MainActivity extends Activity {
     private RoomServer server;
     private RoomClient client;
     private Game.View state;
+    private Game.ChoiceView pendingChoice;
+    private final ArrayList<String> pickedIds=new ArrayList<>();
+    private String choiceError="";
     private int generation=0;
     private String lastError="";
     private String playerName="Explorer", advertisedAddress="";
@@ -131,24 +134,26 @@ public final class MainActivity extends Activity {
 
     private void home(String message) {
         screen(false);
-        title("Wayfarer Guilds","A local multiplayer deck-building prototype");
+        title("Wayfarer Guilds","Dominion base game, second edition — LAN deck-builder");
         notice(message);
         add(body,text("Your player name",15,MUTED,true)); gap(body,7);
         nameInput=input(playerName,"Name",true); add(body,nameInput); gap(body,18);
-        actionButton("Host an expedition",true,()->{if(updateName()) startHost();});
-        actionButton("Join an expedition",false,()->{if(updateName()) joinScreen();});
+        actionButton("Host a game",true,()->{if(updateName()) startHost();});
+        actionButton("Join a game",false,()->{if(updateName()) joinScreen();});
         gap(body,15);
         LinearLayout p=panel(body); add(p,text("2–4 players",18,INK,true)); gap(p,8);
         add(p,text("Connect phones to the same Wi-Fi or hotspot. One phone hosts the room; no online account or cloud server is needed.",15,MUTED,false));
         section("How to play");
-        add(body,text("Play cards to generate supplies and insight. Spend supplies in the rotating market to recruit cards into your deck. Every three insight becomes one renown at the end of your turn. The expedition finishes after ten rounds or at the end of a round once a guild reaches 25 renown.",15,MUTED,false));
+        add(body,text("You start with 7 Coppers and 3 Estates. Play Action cards using actions, play Treasures for coins, then buy cards from the shared supply using buys. Cards you buy are discarded and join your deck. The game ends after a turn in which the Province pile becomes empty or any three supply piles are empty; the highest victory point total wins.",15,MUTED,false));
+        gap(body,12);
+        add(body,text("Uses the Dominion base game (second edition) card set. Unofficial fan prototype; not affiliated with or endorsed by Rio Grande Games.",12,MUTED,false));
     }
     private void waiting(String message) {
         screen(false); title("Connecting",message);
         actionButton("Cancel",false,()->{cleanup();home("");});
     }
     private void joinScreen() {
-        screen(false); title("Find a room","Discover other expeditions on your local network.");
+        screen(false); title("Find a room","Discover other games on your local network.");
         discoveryStatus=text("Searching…",14,MUTED,false); add(body,discoveryStatus); gap(body,10);
         roomsList=column(); add(body,roomsList);
         section("Join by address");
@@ -215,7 +220,8 @@ public final class MainActivity extends Activity {
         client=new RoomClient(catalog,new RoomClient.Listener() {
             @Override public void onState(Game.View next) {runOnUiThread(()->{
                 if(id!=generation)return;
-                boolean preserve=state!=null && state.phase()==next.phase() && state.turn()==next.turn();
+                boolean newChoice=next.choice()!=null&&(state==null||state.choice()==null||state.choice().id()!=next.choice().id());
+                boolean preserve=!newChoice&&state!=null && state.phase()==next.phase() && state.turn()==next.turn();
                 boolean first=state==null; state=next;
                 if(first&&server!=null) advertise();
                 if(state.phase()!=Game.Phase.LOBBY) stopAdvertising();
@@ -324,33 +330,97 @@ public final class MainActivity extends Activity {
         Game.View v=state; screen(preserve);
         if(v.phase()==Game.Phase.LOBBY){lobby(v);return;}
         if(v.phase()==Game.Phase.FINISHED||v.phase()==Game.Phase.ABORTED){
-            title(v.phase()==Game.Phase.FINISHED?"Expedition complete":"Expedition ended",v.message());
+            title(v.phase()==Game.Phase.FINISHED?"Game complete":"Game ended",v.message());
             scoreboard(v); gap(body,16); actionButton("Return to main menu",true,()->{cleanup();home("");});return;
         }
         boolean active=v.turn()==v.you();
-        title("Round "+v.round()+" / "+Game.MAX_ROUNDS,active?"Your turn":nameFor(v,v.turn())+"'s turn");
+        boolean canAct=active&&!v.busy();
+        if(v.choice()==null){pendingChoice=null;pickedIds.clear();choiceError="";}
+        title("Round "+v.round(),active?(v.busy()?"Waiting for a choice to resolve":"Your turn"):nameFor(v,v.turn())+"'s turn");
         scoreboard(v);
         gap(body,12);
         LinearLayout stats=row();
-        stat(stats,"SUPPLIES",String.valueOf(v.supplies()),GOLD); stat(stats,"INSIGHT",String.valueOf(v.insight()),GREEN);
-        stat(stats,"TURN",active?"You":"Other",INK); add(body,stats);
+        stat(stats,"COINS",String.valueOf(v.coins()),GOLD);
+        stat(stats,"ACTIONS",String.valueOf(v.actions()),GREEN);
+        stat(stats,"BUYS",String.valueOf(v.buys()),INK);
+        add(body,stats);
         gap(body,8); add(body,text(v.message(),13,MUTED,false));
+        if(v.busy()&&v.choice()==null){gap(body,6);add(body,text("Waiting for another player to choose…",13,GREEN,false));}
+        else if(canAct){
+            String hint=v.turnPhase()==Game.TurnPhase.ACTION
+                    ? "Action phase: play Actions. Play a Treasure or buy a card to move to the Buy phase."
+                    : v.bought()
+                    ? "Buy phase: no more Treasures or Actions this turn. Finish buying or end your turn."
+                    : "Buy phase: play any number of Treasures, then buy cards. Buying ends Treasure play.";
+            gap(body,6);add(body,text(hint,13,MUTED,false));
+        }
+        if(v.choice()!=null) renderChoice(v);
         section("Your hand");
-        if(v.hand().isEmpty()) add(body,text("No cards left in hand.",14,MUTED,false));
-        else cardGrid(v.hand(),false,active,v);
-        section("Market");
-        add(body,text(active?"Recruit cards with your supplies.":"Shared market",13,MUTED,false)); gap(body,9);
-        cardGrid(v.market(),true,active,v);
+        if(v.hand().isEmpty()) add(body,text("No cards in hand.",14,MUTED,false));
+        else handGrid(v.hand(),canAct,v);
+        section("Supply");
+        add(body,text(canAct?"Buy cards with your coins and buys.":"Shared supply",13,MUTED,false)); gap(body,9);
+        marketGrid(v.market(),canAct,v);
         if(!v.played().isEmpty()){
-            section("Played this turn");
+            section("In play");
             StringJoiner sj=new StringJoiner(" · ");for(Card c:v.played())sj.add(c.title); add(body,text(sj.toString(),14,MUTED,false));
         }
         gap(body,18);
-        if(active)actionButton("End turn · +"+(v.insight()/3)+" renown",true,()->send("END",v.revision(),0));
-        actionButton("Leave expedition",false,this::confirmExit);
+        if(active){
+            Button end=button("End turn",canAct,()->send("END",v.revision(),0));
+            end.setEnabled(canAct);end.setAlpha(canAct?1f:.45f);add(body,end);gap(body,9);
+        }
+        actionButton("Leave game",false,this::confirmExit);
+    }
+    private void renderChoice(Game.View v) {
+        Game.ChoiceView ch=v.choice();
+        if(pendingChoice==null||pendingChoice.id()!=ch.id()) {
+            pendingChoice=ch; pickedIds.clear(); choiceError="";
+        }
+        section("Choose");
+        LinearLayout p=panel(body);
+        add(p,text(ch.prompt(),16,INK,true)); gap(p,8);
+        boolean immediate=ch.min()==1&&ch.max()==1;
+        for(Game.ChoiceOption option:ch.options()) {
+            int position=pickedIds.indexOf(option.id());
+            String label=option.label();
+            if(!immediate&&ch.ordered()&&position>=0) label=(position+1)+". "+label;
+            boolean selected=position>=0;
+            Button b=button(label,selected,()->toggleChoice(v,ch,option.id()));
+            add(p,b); gap(p,6);
+        }
+        if(!immediate) {
+            gap(p,4);
+            Button confirm=button(ch.ordered()?"Confirm order":"Confirm selection",true,()->submitChoice(v,ch));
+            boolean ok=pickedIds.size()>=ch.min()&&pickedIds.size()<=ch.max();
+            confirm.setEnabled(ok); confirm.setAlpha(ok?1f:.4f); add(p,confirm); gap(p,6);
+            add(p,text("Selected "+pickedIds.size()+" of "+ch.max()+(ch.min()>0?" (at least "+ch.min()+")":""),13,MUTED,false));
+            if(!choiceError.isEmpty()) add(p,text(choiceError,13,GREEN,false));
+        }
+        gap(body,14);
+    }
+    private void toggleChoice(Game.View v,Game.ChoiceView ch,String optionId) {
+        if(ch.min()==1&&ch.max()==1) {
+            sendChoice(v.revision(),ch.id(),Collections.singletonList(optionId));
+            return;
+        }
+        choiceError="";
+        if(pickedIds.contains(optionId)) pickedIds.remove(optionId);
+        else if(pickedIds.size()<ch.max()) pickedIds.add(optionId);
+        else if(ch.max()==1){pickedIds.clear();pickedIds.add(optionId);}
+        else choiceError="Select at most "+ch.max()+" option(s).";
+        renderState(true);
+    }
+    private void submitChoice(Game.View v,Game.ChoiceView ch) {
+        if(pickedIds.size()<ch.min()) {choiceError="Select at least "+ch.min()+" option(s).";renderState(true);return;}
+        if(pickedIds.size()>ch.max()) {choiceError="Select at most "+ch.max()+" option(s).";renderState(true);return;}
+        sendChoice(v.revision(),ch.id(),new ArrayList<>(pickedIds));
+    }
+    private void sendChoice(long revision,long choiceId,List<String> selected) {
+        if(client!=null)client.choice(revision,choiceId,selected);
     }
     private void lobby(Game.View v) {
-        title("Expedition lobby",v.players().size()+" / "+Game.MAX_PLAYERS+" players connected");
+        title("Game lobby",v.players().size()+" / "+Game.MAX_PLAYERS+" players connected");
         if(server!=null) {
             LinearLayout p=panel(body);add(p,text("Host address",14,MUTED,true));gap(p,6);
             TextView address=text(advertisedAddress,19,GOLD,true);address.setTextIsSelectable(true);add(p,address);
@@ -358,7 +428,7 @@ public final class MainActivity extends Activity {
         }
         scoreboard(v); gap(body,15);
         if(isHost(v)){
-            Button b=button("Start expedition",true,()->send("START",v.revision(),0));
+            Button b=button("Start game",true,()->send("START",v.revision(),0));
             b.setEnabled(v.players().size()>=Game.MIN_PLAYERS);b.setAlpha(b.isEnabled()?1f:0.4f);add(body,b);gap(body,8);
             if(!b.isEnabled())add(body,text("Waiting for at least one more player.",14,MUTED,false));
         }else add(body,text("Waiting for the host to start the game.",15,MUTED,false));
@@ -367,7 +437,7 @@ public final class MainActivity extends Activity {
     private boolean isHost(Game.View v) {for(Game.PlayerView p:v.players())if(p.id()==v.you())return p.host();return false;}
     private String nameFor(Game.View v,int id) {for(Game.PlayerView p:v.players())if(p.id()==id)return p.name();return "Player";}
     private void scoreboard(Game.View v) {
-        add(body,text("GUILDS",12,MUTED,true));gap(body,6);
+        add(body,text("PLAYERS",12,MUTED,true));gap(body,6);
         for(Game.PlayerView p:v.players()){
             LinearLayout r=row();r.setBackground(shape(p.id()==v.turn()?CARD:PANEL,p.id()==v.turn()?GOLD:EDGE,12));
             r.setPadding(dp(12),dp(11),dp(12),dp(11));
@@ -375,7 +445,7 @@ public final class MainActivity extends Activity {
             add(left,text(p.name()+(p.id()==v.you()?" (you)":"")+(p.host()?" · Host":""),15,INK,true));
             if(v.phase()!=Game.Phase.LOBBY)add(left,text("Deck "+p.deck()+"   Hand "+p.hand()+"   Discard "+p.discard(),12,MUTED,false));
             r.addView(left,new LinearLayout.LayoutParams(0,-2,1f));
-            if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.renown()+" RP");
+            if(v.phase()!=Game.Phase.LOBBY)addScore(r,p.victoryPoints()+" VP");
             add(body,r);gap(body,5);
         }
     }
@@ -385,32 +455,54 @@ public final class MainActivity extends Activity {
         add(p,text(name,10,MUTED,true));gap(p,4);add(p,text(value,22,color,true));
         LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1);lp.setMargins(0,0,dp(6),0);row.addView(p,lp);
     }
-    private void cardGrid(List<Card> cards,boolean market,boolean active,Game.View v) {
-        if(cards.isEmpty()){add(body,text("The market is empty.",14,MUTED,false));return;}
+    private LinearLayout cardTile(Card c,String top) {
+        LinearLayout tile=column();tile.setBackground(shape(CARD,EDGE,12));tile.setPadding(dp(12),dp(12),dp(12),dp(12));
+        add(tile,text(top,11,GOLD,true));gap(tile,7);
+        TextView name=text(c.title,17,INK,true);name.setMinHeight(dp(44));add(tile,name);
+        TextView effect=text(c.effect,13,MUTED,false);effect.setMinHeight(dp(38));add(tile,effect);gap(tile,9);
+        return tile;
+    }
+    private void handGrid(List<Card> cards,boolean canAct,Game.View v) {
         for(int i=0;i<cards.size();i+=2){
             LinearLayout r=row();r.setGravity(Gravity.TOP);add(body,r);
             for(int j=i;j<Math.min(i+2,cards.size());j++){
                 final int index=j;Card c=cards.get(j);
-                LinearLayout tile=column();tile.setBackground(shape(CARD,EDGE,12));tile.setPadding(dp(12),dp(12),dp(12),dp(12));
-                add(tile,text(market?c.cost+" SUPPLIES":"IN HAND",11,GOLD,true));gap(tile,7);
-                TextView name=text(c.title,17,INK,true);name.setMinHeight(dp(44));add(tile,name);
-                TextView effect=text(c.effect,13,MUTED,false);effect.setMinHeight(dp(38));add(tile,effect);gap(tile,9);
-                boolean enabled=active&&(!market||v.supplies()>=c.cost);
-                Button b=button(market?"Recruit":"Play",enabled,()->send(market?"BUY":"PLAY",v.revision(),index));
+                boolean playable=c.types.contains("action")||c.types.contains("treasure");
+                boolean enabled=canAct&&playable;
+                if(enabled&&c.types.contains("action")) enabled=v.turnPhase()==Game.TurnPhase.ACTION&&v.actions()>0;
+                else if(enabled) enabled=!v.bought();
+                LinearLayout tile=cardTile(c,String.join(" · ",c.types).toUpperCase(Locale.ROOT)+" · IN HAND");
+                Button b=button(playable?"Play":"Cannot play",enabled,()->send("PLAY",v.revision(),index));
                 b.setEnabled(enabled);b.setAlpha(enabled?1f:.45f);add(tile,b);
                 LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);lp.setMargins(0,0,dp(6),dp(8));r.addView(tile,lp);
             }
             if(i+1==cards.size())r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1f));
         }
     }
+    private void marketGrid(List<Game.Pile> piles,boolean canAct,Game.View v) {
+        if(piles.isEmpty()){add(body,text("The supply is empty.",14,MUTED,false));return;}
+        for(int i=0;i<piles.size();i+=2){
+            LinearLayout r=row();r.setGravity(Gravity.TOP);add(body,r);
+            for(int j=i;j<Math.min(i+2,piles.size());j++){
+                final int index=j;Game.Pile pile=piles.get(j);Card c=pile.card();
+                boolean enabled=canAct&&pile.remaining()>0&&v.buys()>0&&v.coins()>=c.cost;
+                LinearLayout tile=cardTile(c,c.cost+" COINS · "+pile.remaining()+" LEFT");
+                Button b=button("Buy",enabled,()->send("BUY",v.revision(),index));
+                b.setEnabled(enabled);b.setAlpha(enabled?1f:.45f);add(tile,b);
+                LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,-2,1f);lp.setMargins(0,0,dp(6),dp(8));r.addView(tile,lp);
+            }
+            if(i+1==piles.size())r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1f));
+        }
+    }
     private void send(String command,long revision,int index) {if(client!=null)client.action(command,revision,index);}
     private void confirmExit() {
-        new android.app.AlertDialog.Builder(this).setTitle("Leave expedition?")
+        new android.app.AlertDialog.Builder(this).setTitle("Leave game?")
                 .setMessage("Leaving during play ends the current multiplayer game.")
                 .setNegativeButton("Stay",null).setPositiveButton("Leave",(d,w)->{cleanup();home("");}).show();
     }
     private void cleanup() {
         generation++;stopDiscovery();stopAdvertising();state=null;lastError="";
+        pendingChoice=null;pickedIds.clear();choiceError="";
         if(client!=null){client.close();client=null;}
         RoomServer old=server;server=null;
         if(old!=null)new Thread(old::close,"close-room").start();

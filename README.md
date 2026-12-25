@@ -1,6 +1,6 @@
-# Wayfarer Guilds — LAN deck-building prototype
+# Wayfarer Guilds — LAN Dominion deck-builder
 
-A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. The included card catalog, names, and game rules are original demonstration content, not a Dominion implementation or licensed release. No third-party artwork is included.
+A native Android multiplayer prototype implementing the **Dominion base game, second edition** over local Wi-Fi, together with a reusable pure-Java rules kernel. This is an unofficial fan project, not affiliated with or endorsed by Rio Grande Games. No third-party artwork is included.
 
 ## Open and run
 
@@ -14,36 +14,62 @@ A native Android multiplayer project intended to establish reusable LAN infrastr
 
 1. Install the same build on 2–4 Android phones or tablets.
 2. Connect all devices to the same Wi-Fi or hotspot; no internet server or account is needed.
-3. On one device, enter a name and tap **Host an expedition**.
-4. Other devices select **Join an expedition** and tap the discovered room. If discovery fails, enter the exact address and port from the host lobby.
+3. On one device, enter a name and tap **Host a game**.
+4. Other devices select **Join a game** and tap the discovered room. If discovery fails, enter the exact address and port from the host lobby.
 5. The host starts once at least two players are connected.
 
 Some guest networks isolate clients and block local connections; try a private network or hotspot. Keep the host app open. Leaving mid-game ends the session. The prototype is for trusted private LANs, not internet exposure: there is no authentication for guests, encryption, persistence, reconnection, or host migration yet.
 
+## Rules and cards
+
+`app/src/main/assets/cards.json` contains all **33 cards from the Dominion base game (second edition)**:
+
+- 7 Base cards: Copper, Silver, Gold, Estate, Duchy, Province, Curse.
+- 26 Kingdom cards: Artisan, Bandit, Bureaucrat, Cellar, Chapel, Council Room, Festival, Gardens, Harbinger, Laboratory, Library, Market, Merchant, Militia, Mine, Moat, Moneylender, Poacher, Remodel, Sentry, Smithy, Throne Room, Vassal, Village, Witch, Workshop.
+
+Each game uses the 7 Base supply piles and 10 randomly selected Kingdom piles. Setup follows the second edition rulebook:
+
+- Every player starts with 7 Coppers and 3 Estates, shuffles, and draws 5 cards.
+- Treasure piles use all remaining copies: Copper `60 - 7 × players`, Silver 40, Gold 30.
+- Estate, Duchy, and Province have 8 copies each in a 2-player game and 12 copies each with 3–4 players. Kingdom piles have 10 copies, except Victory Kingdom cards (Gardens), which use the same 8/12 count as other Victory piles.
+- Curse has 10 copies with 2 players, 20 with 3, and 30 with 4.
+
+On your turn you start with 1 Action, 1 Buy, and 0 Coins:
+
+1. **Action phase:** play Action cards while you have Actions. Playing an Action consumes one Action; card bonuses can add Actions, cards, Buys, and Coins.
+2. **Buy phase:** starts when you play your first Treasure or buy directly. Play any number of Treasures, then buy cards from the Supply. Once you buy a card you cannot play more Treasures that turn, and entering the Buy phase ends your ability to play Actions.
+3. **Clean-up:** discard your hand and cards in play, then draw 5 cards.
+
+Card effects, Attack reactions (Moat), Kingdom choices (Cellar, Chapel, Workshop, Remodel, Mine, Library, Sentry, Throne Room, Bandit, Bureaucrat, Militia, Poacher, Vassal, Moneylender, Artisan, and others), and end-game scoring (including Gardens) are resolved by the shared kernel in `core/`. The game ends after clean-up if the Province pile is empty or any three Supply piles are empty. The player with the most victory points wins; ties are broken by fewest turns taken, and remaining ties are shared.
+
 ## Architecture
 
-- `core/Card.java` — immutable card definitions; CardCatalog reads the bundled compact JSON catalog.
-- `core/Game.java` — authoritative rules, turn checks, legal actions, deck state, and player-specific views. No Android dependencies.
-- `net/Wire.java` — versioned, bounded, explicitly encoded protocol (no Java object deserialization).
-- `net/RoomServer.java` — local TCP server, room lifecycle, validation, private snapshots, and stale-action rejection.
+- `core/Card.java` — immutable card definitions; `CardCatalog` reads the bundled compact JSON catalog, validates structure, and produces a SHA-256 fingerprint.
+- `core/Game.java` — authoritative Dominion session policy (lobby, setup, supply, turn phases, legal actions, scoring, end condition, and player-specific views). No Android dependencies.
+- `core/RulesEngine.java` — pure-Java effect kernel: physical card instances, zones, triggers, attacks/reactions, resumable private choices, cost modification, delayed effects, tokens, and scoring. `core/EffectPrimitives.java` provides data-driven handlers; `core/DominionEffects.java` implements Dominion-specific card behavior.
+- `net/Wire.java` — versioned (`WAYFARER/3`), bounded, explicitly encoded protocol (no Java object deserialization). Snapshots contain the supply piles, turn phase, resources, and a player's own hand and pending choice.
+- `net/RoomServer.java` — local TCP server, room lifecycle, validation, private snapshots, stale-action rejection, and choice submission.
 - `net/RoomClient.java` — TCP connection and asynchronous state/action transport.
-- `MainActivity.java` — native menus, NSD room discovery/registration, lobby, market, hand, scoreboard, and manual IP connection.
+- `MainActivity.java` — native menus, NSD room discovery/registration, lobby, supply, hand, scoreboard, phase hints, choice panels, and manual IP connection.
 
-The server is authoritative. Clients send commands with a state revision and the server sends a personalized snapshot to each player. An opponent's hand contents, draw pile order, and hidden market deck are never included in a player's view.
+The server is authoritative. Clients send commands with a state revision and the server sends a personalized snapshot to each player. An opponent's hand contents, draw-pile order, and private choices are never included in a player's view. While another player has a pending choice, the active player's snapshot is marked busy and its controls are disabled until the choice resolves.
 
 ## Tests
 
-Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File tests/run.ps1` on Windows with a JDK. Tests require no Android dependencies. They exercise a complete two-player game over real TCP loopback sockets and a four-player room, including room capacity, disconnects, host authorization, turns, stale commands, purchases, and game completion.
+Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File tests/run.ps1` on Windows with JDK 17 on `PATH`. Tests require no Android dependencies:
 
-The JVM tests passed in both the original development workspace and on Windows with JDK 17. All Android Java sources compile against SDK Platform 35. A full APK build still requires Gradle to download dependencies; the development session encountered blocked outbound access for its Java process. Physical Android device testing is still needed for NSD discovery, layout, and Wi-Fi/hotspot behavior.
+- `tests/RulesTest.java` — kernel behavior: attacks and reactions, choice authorization, cost changes, gains and buy triggers, tokens, scoring, reveal visibility, ordered deck moves, trash recovery, repeated plays, reveal-until, delayed returns, extra turns, and custom handlers.
+- `tests/DominionTest.java` — Dominion catalog checks and card behavior: Merchant/Silver timing, Harbinger, Cellar, Moat/Witch, Workshop, Remodel, Mine, Library, Sentry, Bandit, Bureaucrat, Militia, Throne Room, Vassal, Moneylender, Chapel, Artisan, Council Room, Poacher, and Gardens.
+- `tests/SmokeTest.java` — real TCP two-player game loop, room capacity, disconnects, turn validation, stale commands, purchases, scoring and finish, plus a deterministic custom-catalog room exercising the `CHOOSE` command and busy/private choice snapshots.
 
-## Next steps
+All Android Java sources compile against Android SDK Platform 35. A full APK build and physical Android device testing (NSD discovery, layout, and Wi-Fi/hotspot behavior) still need to be run in an environment with the Android Gradle dependencies available.
+
+## Known limitations and next steps
 
 - Build the debug APK and test on two or more physical Android devices.
-- Add resumable sessions and host migration or explicit recovery.
-- Connect the advanced rule kernel and resumable choice system to LAN snapshots and the Android UI. See [effect and catalog reference](docs/effects.md).
-- Add match history, optional room PINs, and stronger transport security if needed.
+- Add resumable sessions, host migration, reconnection, optional room PINs, and stronger transport security if needed.
+- Reveal records are resolved inside the kernel but are not yet transmitted to clients; public reveal information (for example Bandit's top two cards or Bureaucrat's revealed hand) and private look information are currently omitted from snapshots.
+- The host broadcasts snapshots with blocking socket writes while holding the room lock; a stalled client can delay other players. A per-peer outbound queue would isolate slow connections.
+- Add match history and optional animation/card art.
 
-## Advanced card rules foundation
-
-The card catalog is now data-driven. The original rotating-market mode remains playable, and peers must have matching catalog fingerprints (protocol v2). A pure Java advanced rules kernel provides reusable effect handlers, physical instance IDs, choice continuation, triggers and delayed effects; see [docs/effects.md](docs/effects.md) for supported operations and integration limitations.
+See [effect and catalog reference](docs/effects.md) for the card JSON format, effect handlers, and kernel integration details.

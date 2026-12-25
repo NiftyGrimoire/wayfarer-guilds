@@ -3,6 +3,7 @@ import com.wayfarer.guilds.core.Game;
 import com.wayfarer.guilds.core.CardCatalog;
 import java.io.*;
 import java.net.*;
+import java.util.*;
 import java.util.concurrent.*;
 
 public final class RoomClient implements AutoCloseable {
@@ -53,6 +54,21 @@ public final class RoomClient implements AutoCloseable {
                         out.writeUTF(command); out.writeLong(revision); out.writeInt(index); out.flush();
                     }
                 } catch(IOException e) { listener.onClosed("Lost connection while sending action."); close(); }
+            });
+        } catch(RejectedExecutionException ignored) {}
+    }
+    public void choice(long revision,long choiceId,List<String> selected) {
+        if(closed) return;
+        List<String> copy=new ArrayList<>(selected);
+        try {
+            writer.execute(()->{
+                try {
+                    synchronized(this) {
+                        if(closed||out==null) return;
+                        out.writeUTF("CHOOSE"); out.writeLong(revision); out.writeLong(choiceId);
+                        out.writeInt(copy.size()); for(String id:copy) out.writeUTF(id); out.flush();
+                    }
+                } catch(IOException e) { listener.onClosed("Lost connection while sending choice."); close(); }
             });
         } catch(RejectedExecutionException ignored) {}
     }
