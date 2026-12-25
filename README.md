@@ -20,6 +20,15 @@ A native Android multiplayer prototype implementing the **Dominion base game, In
 
 Some guest networks isolate clients and block local connections; try a private network or hotspot. Keep the host app open. Leaving mid-game ends the session. The prototype is for trusted private LANs, not internet exposure: there is no authentication for guests, encryption, persistence, reconnection, or host migration yet.
 
+## Play two players on one phone
+
+1. On the home screen, tap **Two players on this phone**.
+2. Enter names for both players and tap **Start local game**.
+3. Pass the phone whenever the pass screen names the other player. This happens between turns and whenever an opponent needs to resolve a reaction or attack choice.
+4. Each player's hand is rendered only after they confirm they have the phone; the pass screen never shows a hand or supply choice from the previous viewer.
+
+Local hotseat mode uses the same authoritative `Game` rules and catalog as LAN play, without sockets, discovery, or a server.
+
 ## Rules and cards
 
 `app/src/main/assets/cards.json` contains the **86 cards from the Dominion base game, Intrigue 2nd Edition, and Seaside 2nd Edition**:
@@ -52,7 +61,7 @@ Card effects, Attack reactions (Moat), Kingdom choices (Cellar, Chapel, Workshop
 - `net/Wire.java` — versioned (`WAYFARER/3`), bounded, explicitly encoded protocol (no Java object deserialization). Snapshots contain the supply piles, turn phase, resources, and a player's own hand and pending choice.
 - `net/RoomServer.java` — local TCP server, room lifecycle, validation, private snapshots, stale-action rejection, and choice submission.
 - `net/RoomClient.java` — TCP connection and asynchronous state/action transport.
-- `MainActivity.java` — native menus, NSD room discovery/registration, lobby, supply, hand, scoreboard, phase hints, choice panels, and manual IP connection.
+- `MainActivity.java` — native menus, NSD room discovery/registration, lobby, supply, hand, scoreboard, phase hints, choice panels, manual IP connection, and the local two-player hotseat flow with pass-the-phone privacy screens.
 
 The server is authoritative. Clients send commands with a state revision and the server sends a personalized snapshot to each player. An opponent's hand contents, draw-pile order, and private choices are never included in a player's view. While another player has a pending choice, the active player's snapshot is marked busy and its controls are disabled until the choice resolves.
 

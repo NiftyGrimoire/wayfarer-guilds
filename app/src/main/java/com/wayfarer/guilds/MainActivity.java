@@ -40,6 +40,9 @@ public final class MainActivity extends Activity {
     private CardCatalog catalog;
     private RoomServer server;
     private RoomClient client;
+    private Game localGame;
+    private int localFirst, localSecond, localViewer;
+    private boolean localSetupOpen;
     private Game.View state;
     private Game.ChoiceView pendingChoice;
     private final ArrayList<String> pickedIds=new ArrayList<>();
@@ -134,19 +137,106 @@ public final class MainActivity extends Activity {
 
     private void home(String message) {
         screen(false);
-        title("Wayfarer Guilds","Dominion base game, second edition — LAN deck-builder");
+        localSetupOpen=false;
+        title("Wayfarer Guilds","Dominion base game, Intrigue, and Seaside — LAN and one-phone play");
         notice(message);
         add(body,text("Your player name",15,MUTED,true)); gap(body,7);
         nameInput=input(playerName,"Name",true); add(body,nameInput); gap(body,18);
         actionButton("Host a game",true,()->{if(updateName()) startHost();});
         actionButton("Join a game",false,()->{if(updateName()) joinScreen();});
+        actionButton("Two players on this phone",false,this::localSetup);
         gap(body,15);
         LinearLayout p=panel(body); add(p,text("2–4 players",18,INK,true)); gap(p,8);
-        add(p,text("Connect phones to the same Wi-Fi or hotspot. One phone hosts the room; no online account or cloud server is needed.",15,MUTED,false));
+        add(p,text("Connect phones to the same Wi-Fi or hotspot for LAN play, or pass one phone between two players in local hotseat mode. No online account or cloud server is needed.",15,MUTED,false));
         section("How to play");
         add(body,text("You start with 7 Coppers and 3 Estates. Play Action cards using actions, play Treasures for coins, then buy cards from the shared supply using buys. Cards you buy are discarded and join your deck. The game ends after a turn in which the Province pile becomes empty or any three supply piles are empty; the highest victory point total wins.",15,MUTED,false));
         gap(body,12);
-        add(body,text("Uses the Dominion base game (second edition) card set. Unofficial fan prototype; not affiliated with or endorsed by Rio Grande Games.",12,MUTED,false));
+        add(body,text("Includes the Dominion base game, Intrigue 2nd Edition, and Seaside 2nd Edition card sets. Unofficial fan prototype; not affiliated with or endorsed by Rio Grande Games.",12,MUTED,false));
+    }
+    private void localSetup() {
+        screen(false);
+        localSetupOpen=true;
+        title("Two players on one phone","Pass the phone between turns and choices. Each hand is hidden until its owner continues.");
+        add(body,text("Player 1 name",15,MUTED,true)); gap(body,7);
+        String suggested=nameInput!=null&&!nameInput.getText().toString().trim().isEmpty()
+                ?nameInput.getText().toString().trim():playerName;
+        EditText first=input(suggested,"Player 1",true); add(body,first); gap(body,14);
+        add(body,text("Player 2 name",15,MUTED,true)); gap(body,7);
+        EditText second=input("Player 2","Player 2",true); add(body,second); gap(body,18);
+        actionButton("Start local game",true,()->{
+            String p1=first.getText().toString().trim(),p2=second.getText().toString().trim();
+            if(p1.isEmpty()){first.setError("Enter Player 1's name");return;}
+            if(p2.isEmpty()){second.setError("Enter Player 2's name");return;}
+            startLocalGame(p1,p2);
+        });
+        gap(body,6);
+        LinearLayout p=panel(body); add(p,text("Hotseat rules",16,INK,true)); gap(p,6);
+        add(p,text("The active player plays actions, buys cards, and ends the turn. If an opponent must make a reaction or attack choice, the phone is passed to them and then back. The final score is shown when the game ends.",14,MUTED,false));
+        gap(body,14);
+        actionButton("Back",false,()->{cleanup();home("");});
+    }
+    private void startLocalGame(String first,String second) {
+        cleanup();
+        localGame=new Game(catalog);
+        localFirst=localGame.join(first,true);
+        localSecond=localGame.join(second,false);
+        localGame.start(localFirst);
+        localViewer=localFirst;
+        pendingChoice=null;pickedIds.clear();choiceError="";
+        showPassScreen(localFirst);
+    }
+    private void syncLocalView() {
+        if(localGame==null)return;
+        Game.View base=localGame.view(localViewer);
+        if(base.phase()!=Game.Phase.PLAYING){
+            pendingChoice=null;pickedIds.clear();choiceError="";
+            state=base;
+            renderState(false);
+            return;
+        }
+        int choiceOwner=0;
+        for(int id:new int[]{localFirst,localSecond}) {
+            if(localGame.view(id).choice()!=null){choiceOwner=id;break;}
+        }
+        int required=choiceOwner!=0?choiceOwner:localGame.view(localFirst).turn();
+        if(required!=localViewer){
+            showPassScreen(required);
+            return;
+        }
+        Game.View next=localGame.view(localViewer);
+        boolean newChoice=next.choice()!=null&&(state==null||state.choice()==null||state.choice().id()!=next.choice().id());
+        boolean preserve=!newChoice&&state!=null&&state.phase()==next.phase()&&state.turn()==next.turn();
+        state=next;
+        renderState(preserve);
+    }
+    private void showPassScreen(int nextViewer) {
+        if(localGame==null)return;
+        state=null;pendingChoice=null;pickedIds.clear();choiceError="";
+        Game.View next=localGame.view(nextViewer);
+        String name=nameFor(next,nextViewer);
+        boolean needsChoice=next.choice()!=null;
+        screen(false);
+        title("Pass the phone","Hand the phone to "+name+".");
+        LinearLayout p=panel(body);
+        add(p,text(name,26,INK,true)); gap(p,8);
+        add(p,text(needsChoice?"It is time to resolve a choice.":next.turn()==nextViewer?"It is your turn.":"Continue the game.",15,MUTED,false));
+        gap(body,18);
+        actionButton("I'm "+name+" — Continue",true,()->{
+            if(localGame==null)return;
+            localViewer=nextViewer;
+            pendingChoice=null;pickedIds.clear();choiceError="";
+            state=localGame.view(localViewer);
+            renderState(false);
+        });
+        actionButton("Leave local game",false,this::confirmExit);
+    }
+    private void localError(String reason) {
+        String value=reason==null||reason.isEmpty()?"Action failed.":reason;
+        Toast.makeText(this,value,Toast.LENGTH_LONG).show();
+        if(localGame!=null){
+            state=localGame.view(localViewer);
+            renderState(true);
+        }
     }
     private void waiting(String message) {
         screen(false); title("Connecting",message);
@@ -417,6 +507,14 @@ public final class MainActivity extends Activity {
         sendChoice(v.revision(),ch.id(),new ArrayList<>(pickedIds));
     }
     private void sendChoice(long revision,long choiceId,List<String> selected) {
+        if(localGame!=null) {
+            try {
+                if(revision!=localGame.revision())throw new IllegalArgumentException("The board changed. Try again.");
+                localGame.choose(localViewer,choiceId,selected);
+                syncLocalView();
+            } catch(IllegalArgumentException e) { localError(e.getMessage()); }
+            return;
+        }
         if(client!=null)client.choice(revision,choiceId,selected);
     }
     private void lobby(Game.View v) {
@@ -494,22 +592,41 @@ public final class MainActivity extends Activity {
             if(i+1==piles.size())r.addView(new View(this),new LinearLayout.LayoutParams(0,1,1f));
         }
     }
-    private void send(String command,long revision,int index) {if(client!=null)client.action(command,revision,index);}
+    private void send(String command,long revision,int index) {
+        if(localGame!=null) {
+            try {
+                if(revision!=localGame.revision())throw new IllegalArgumentException("The board changed. Try again.");
+                switch(command) {
+                    case "START": localGame.start(localViewer); break;
+                    case "PLAY": localGame.play(localViewer,index); break;
+                    case "BUY": localGame.buy(localViewer,index); break;
+                    case "END": localGame.endTurn(localViewer); break;
+                    default: throw new IllegalArgumentException("Unrecognized action.");
+                }
+                syncLocalView();
+            } catch(IllegalArgumentException e) { localError(e.getMessage()); }
+            return;
+        }
+        if(client!=null)client.action(command,revision,index);
+    }
     private void confirmExit() {
         new android.app.AlertDialog.Builder(this).setTitle("Leave game?")
-                .setMessage("Leaving during play ends the current multiplayer game.")
+                .setMessage("Leaving during play ends the current game.")
                 .setNegativeButton("Stay",null).setPositiveButton("Leave",(d,w)->{cleanup();home("");}).show();
     }
     private void cleanup() {
         generation++;stopDiscovery();stopAdvertising();state=null;lastError="";
         pendingChoice=null;pickedIds.clear();choiceError="";
+        localGame=null;localFirst=0;localSecond=0;localViewer=0;localSetupOpen=false;
         if(client!=null){client.close();client=null;}
         RoomServer old=server;server=null;
         if(old!=null)new Thread(old::close,"close-room").start();
     }
     @Override public void onBackPressed(){
-        if(state!=null&&state.phase()==Game.Phase.PLAYING)confirmExit();
-        else if(client!=null||discovery!=null||server!=null){cleanup();home("");}
+        if(localGame!=null&&localGame.phase()==Game.Phase.PLAYING)confirmExit();
+        else if(localSetupOpen){cleanup();home("");}
+        else if(state!=null&&state.phase()==Game.Phase.PLAYING)confirmExit();
+        else if(client!=null||discovery!=null||server!=null||localGame!=null){cleanup();home("");}
         else super.onBackPressed();
     }
     @Override protected void onDestroy(){cleanup();super.onDestroy();}

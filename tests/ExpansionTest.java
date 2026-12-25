@@ -89,6 +89,7 @@ public final class ExpansionTest {
         secretPassagePlacesCardAnywhere();
         replaceAttackRespectsMoat();
         pirateReactionPlaysFromHand();
+        localHotseatGameFlow();
 
         System.out.println("PASS: Intrigue and Seaside second-edition cards");
     }
@@ -568,6 +569,24 @@ public final class ExpansionTest {
         hit.submit(1,gain2.id(),Collections.singletonList("mill"));
         check(owns(hit,2,RulesEngine.Zone.DISCARD,"curse"),
                 "Replace gives other players a Curse for a Victory card");
+    }
+
+    private static void localHotseatGameFlow(){
+        Game game=new Game(catalog,new Random(7));
+        int first=game.join("Alice",true), second=game.join("Bob",false);
+        game.start(first);
+        check(game.phase()==Game.Phase.PLAYING&&game.view(first).turn()==first,
+                "Local hotseat game starts with the first player");
+        check(game.view(first).you()==first&&game.view(second).you()==second,
+                "Each local player receives a personalized view");
+        check(game.view(first).hand().size()==5&&game.view(second).hand().size()==5,
+                "Local hotseat starting hands are dealt");
+        game.endTurn(first);
+        check(game.phase()==Game.Phase.PLAYING&&game.view(second).turn()==second,
+                "Local hotseat game advances to the second player");
+        game.endTurn(second);
+        check(game.phase()==Game.Phase.PLAYING&&game.view(first).turn()==first,
+                "Local hotseat game returns to the first player");
     }
 
     private static void pirateReactionPlaysFromHand(){
