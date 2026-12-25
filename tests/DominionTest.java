@@ -45,7 +45,7 @@ public final class DominionTest {
     }
     public static void main(String[] args)throws Exception{
         try(InputStream in=Files.newInputStream(Path.of("app/src/main/assets/cards.json"))){catalog=CardCatalog.load(in);}
-        check(catalog.cards().size()==33,"All 33 Dominion base second edition cards present");
+        check(catalog.cards().size()==86,"All base, Intrigue, and Seaside second edition cards present");
 
         RulesEngine merchant=started();
         RulesEngine.Instance merchantCard=seed(merchant,1,"merchant",RulesEngine.Zone.HAND);

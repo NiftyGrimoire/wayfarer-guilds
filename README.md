@@ -22,12 +22,14 @@ Some guest networks isolate clients and block local connections; try a private n
 
 ## Rules and cards
 
-`app/src/main/assets/cards.json` contains all **33 cards from the Dominion base game (second edition)**:
+`app/src/main/assets/cards.json` contains the **86 cards from the Dominion base game, Intrigue 2nd Edition, and Seaside 2nd Edition**:
 
 - 7 Base cards: Copper, Silver, Gold, Estate, Duchy, Province, Curse.
 - 26 Kingdom cards: Artisan, Bandit, Bureaucrat, Cellar, Chapel, Council Room, Festival, Gardens, Harbinger, Laboratory, Library, Market, Merchant, Militia, Mine, Moat, Moneylender, Poacher, Remodel, Sentry, Smithy, Throne Room, Vassal, Village, Witch, Workshop.
+- 26 Intrigue 2nd Edition Kingdom cards.
+- 27 Seaside 2nd Edition Kingdom cards, including Duration cards.
 
-Each game uses the 7 Base supply piles and 10 randomly selected Kingdom piles. Setup follows the second edition rulebook:
+Each game uses the 7 Base supply piles and 10 randomly selected Kingdom piles from the combined catalog. Setup follows the second edition rulebooks:
 
 - Every player starts with 7 Coppers and 3 Estates, shuffles, and draws 5 cards.
 - Treasure piles use all remaining copies: Copper `60 - 7 × players`, Silver 40, Gold 30.
@@ -46,7 +48,7 @@ Card effects, Attack reactions (Moat), Kingdom choices (Cellar, Chapel, Workshop
 
 - `core/Card.java` — immutable card definitions; `CardCatalog` reads the bundled compact JSON catalog, validates structure, and produces a SHA-256 fingerprint.
 - `core/Game.java` — authoritative Dominion session policy (lobby, setup, supply, turn phases, legal actions, scoring, end condition, and player-specific views). No Android dependencies.
-- `core/RulesEngine.java` — pure-Java effect kernel: physical card instances, zones, triggers, attacks/reactions, resumable private choices, cost modification, delayed effects, tokens, and scoring. `core/EffectPrimitives.java` provides data-driven handlers; `core/DominionEffects.java` implements Dominion-specific card behavior.
+- `core/RulesEngine.java` — pure-Java effect kernel: physical card instances, zones, triggers, attacks/reactions, resumable private choices, cost modification, delayed effects, tokens, turn history, and scoring. `core/EffectPrimitives.java` provides data-driven handlers; `core/DominionEffects.java` and `core/ExpansionEffects.java` implement base, Intrigue, and Seaside behavior.
 - `net/Wire.java` — versioned (`WAYFARER/3`), bounded, explicitly encoded protocol (no Java object deserialization). Snapshots contain the supply piles, turn phase, resources, and a player's own hand and pending choice.
 - `net/RoomServer.java` — local TCP server, room lifecycle, validation, private snapshots, stale-action rejection, and choice submission.
 - `net/RoomClient.java` — TCP connection and asynchronous state/action transport.
@@ -59,7 +61,7 @@ The server is authoritative. Clients send commands with a state revision and the
 Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File tests/run.ps1` on Windows with JDK 17 on `PATH`. Tests require no Android dependencies:
 
 - `tests/RulesTest.java` — kernel behavior: attacks and reactions, choice authorization, cost changes, gains and buy triggers, tokens, scoring, reveal visibility, ordered deck moves, trash recovery, repeated plays, reveal-until, delayed returns, extra turns, and custom handlers.
-- `tests/DominionTest.java` — Dominion catalog checks and card behavior: Merchant/Silver timing, Harbinger, Cellar, Moat/Witch, Workshop, Remodel, Mine, Library, Sentry, Bandit, Bureaucrat, Militia, Throne Room, Vassal, Moneylender, Chapel, Artisan, Council Room, Poacher, and Gardens.
+- `tests/DominionTest.java` — catalog checks and base-game behavior: Merchant/Silver timing, Harbinger, Cellar, Moat/Witch, Workshop, Remodel, Mine, Library, Sentry, Bandit, Bureaucrat, Militia, Throne Room, Vassal, Moneylender, Chapel, Artisan, Council Room, Poacher, and Gardens.
 - `tests/SmokeTest.java` — real TCP two-player game loop, room capacity, disconnects, turn validation, stale commands, purchases, scoring and finish, plus a deterministic custom-catalog room exercising the `CHOOSE` command and busy/private choice snapshots.
 
 All Android Java sources compile against Android SDK Platform 35. A full APK build and physical Android device testing (NSD discovery, layout, and Wi-Fi/hotspot behavior) still need to be run in an environment with the Android Gradle dependencies available.

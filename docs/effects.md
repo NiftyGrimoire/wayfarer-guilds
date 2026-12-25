@@ -4,7 +4,7 @@
 
 The Android app reads `app/src/main/assets/cards.json`. Cards have stable local IDs, names, costs, types, setup copy counts, a display description, and a short ordered `play` list. Optional `triggers` and `score` are for the advanced rules engine.
 
-The bundled catalog is the **Dominion base game, second edition** set: 7 Base cards plus 26 Kingdom cards (33 total). Each game uses the 7 Base piles and 10 randomly chosen Kingdom piles; all cards are playable through `core/Game` and the LAN protocol. The catalog limit is 128 cards and the copy-count heuristic accepts the full set (up to 512 weighted by starter copies).
+The bundled catalog contains the Dominion base game plus **Intrigue 2nd Edition** and **Seaside 2nd Edition**: 7 Base cards, 26 base Kingdom cards, 26 Intrigue Kingdom cards, and 27 Seaside Kingdom cards (86 total). Each game uses the 7 Base piles and 10 randomly chosen Kingdom piles from the combined catalog; all cards are playable through `core/Game` and the LAN protocol. The catalog limit is 128 cards and the copy-count heuristic accepts the combined set.
 
 A generic card definition looks like this (the example is original and is not in the bundled catalog):
 
@@ -64,9 +64,9 @@ Valid physical zones: hand, deck, discard, play, setAside, trash. The deck is re
 
 Additional Java-only composition primitives on `RulesEngine.Context`: private or public reveal, exact-instance selection, selectCards for a visible candidate list, ordered selection, moveAll, transfer between players, callback continuation, access to the event source/target, scoped context for another player, pile filters and counter lookup. Register named custom handlers via `RulesEngine.register`.
 
-## Dominion base game second edition handlers
+## Dominion base game, Intrigue, and Seaside second-edition handlers
 
-`core/DominionEffects.java` registers the card-specific handlers used by the bundled catalog. The rest of the Dominion cards are expressed directly in JSON with `bonus`, `gain`, `move`, `attack`, `eachPlayer`, `trashForGain`, `playAgain`, and score handlers.
+`core/DominionEffects.java` and `core/ExpansionEffects.java` register the card-specific handlers used by the bundled catalog. The rest of the cards are expressed directly in JSON with `bonus`, `gain`, `move`, `attack`, `eachPlayer`, `delay`, `trashForGain`, `playAgain`, and score handlers.
 
 | Handler | Card behavior |
 |---|---|
@@ -93,7 +93,7 @@ End-game scoring supports fixed, pointsPerOwned, pointsPerDistinctName, and poin
 
 ## Current integration and boundaries
 
-- `core/Game.java` uses the advanced kernel as the authoritative Dominion state. It installs the bundled 33-card catalog, sets up 7 Base piles plus 10 random Kingdom piles with player-count-adjusted Victory/Curse/Copper counts, enforces Action then Buy phases (Treasures only before buying; Actions not playable in the Buy phase), resolves all card effects and choices, and scores with the catalog's `score` handlers. Attacks, Moat reactions, Merchant/Silver timing, and all 26 Kingdom cards are driven by JSON specs and `DominionEffects`.
+- `core/Game.java` uses the advanced kernel as the authoritative Dominion state. It installs the bundled 86-card catalog, sets up 7 Base piles plus 10 random Kingdom piles with player-count-adjusted Victory/Curse/Copper counts, enforces Action then Buy phases (Treasures only before buying; Actions not playable in the Buy phase), resolves all card effects and choices, and scores with the catalog's `score` handlers. Base, Intrigue, and Seaside attacks, reactions, choices, and Duration effects are driven by JSON specs and the Java handlers.
 - LAN clients negotiate protocol `WAYFARER/3` and the catalog SHA-256 fingerprint before joining. Snapshots include supply piles with remaining counts, turn resources, phase (`ACTION`/`BUY`), whether a purchase has been made, a `busy` flag for pending choices, played cards, and only the viewer's own hand and pending choice. The `CHOOSE` action carries revision, choice ID, and selected option IDs. Clients receive personalized state after every accepted action; invalid/stale actions receive an error and fresh state.
 - `RulesEngine` validates all catalog handler names, including nested `effects`, `choose` option effects, `met`/`unmet`, and `reward` specs, and validates score handler names. Reveal records exist in the kernel and are covered by tests, but the current wire state does not transmit them; `Game` drains them after each action so memory stays bounded. Public reveals and private look information are therefore not yet shown to clients beyond the choices they drive.
 - This is a base-game implementation. It does not include expansion cards or an exhaustive interaction engine beyond the base set; specific timing, replacement effects, unusual costs, and custom card sets should be implemented and tested as Java handlers. The kernel's `Context` remains the extension point for composed handlers.

@@ -37,7 +37,7 @@ public final class RulesTest {
     }
     public static void main(String[] args)throws Exception{
         CardCatalog real;try(InputStream data=Files.newInputStream(Path.of("app/src/main/assets/cards.json"))){real=CardCatalog.load(data);}
-        check(real.cards().size()==33,"Dominion base game second edition catalog");
+        check(real.cards().size()==86,"Dominion base game plus Intrigue and Seaside second edition catalog");
         check(real.byId("copper").starterCopies==7&&real.byId("estate").starterCopies==3,"Starter counts retained");
         check(real.byId("copper").marketCopies==60,"Copper catalog count retained");
         check(real.byId("province").cost==8&&real.byId("witch").cost==5,"Card costs match Dominion second edition");
