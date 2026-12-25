@@ -1,6 +1,6 @@
 # Wayfarer Guilds — LAN Dominion deck-builder
 
-A native Android multiplayer prototype implementing the **Dominion base game, second edition** over local Wi-Fi, together with a reusable pure-Java rules kernel. This is an unofficial fan project, not affiliated with or endorsed by Rio Grande Games. No third-party artwork is included.
+A native Android multiplayer prototype implementing the **Dominion base game, Intrigue 2nd Edition, and Seaside 2nd Edition** over local Wi-Fi, together with a reusable pure-Java rules kernel. This is an unofficial fan project, not affiliated with or endorsed by Rio Grande Games. No third-party artwork is included.
 
 ## Open and run
 
@@ -62,6 +62,7 @@ Run `./tests/run.sh` on Linux/macOS or `powershell -ExecutionPolicy Bypass -File
 
 - `tests/RulesTest.java` — kernel behavior: attacks and reactions, choice authorization, cost changes, gains and buy triggers, tokens, scoring, reveal visibility, ordered deck moves, trash recovery, repeated plays, reveal-until, delayed returns, extra turns, and custom handlers.
 - `tests/DominionTest.java` — catalog checks and base-game behavior: Merchant/Silver timing, Harbinger, Cellar, Moat/Witch, Workshop, Remodel, Mine, Library, Sentry, Bandit, Bureaucrat, Militia, Throne Room, Vassal, Moneylender, Chapel, Artisan, Council Room, Poacher, and Gardens.
+- `tests/ExpansionTest.java` — Intrigue and Seaside handlers, reactions, attack/Moat timing, Duration ordering and expiry, mandatory discards, and the Treasury turn-end resumption flow.
 - `tests/SmokeTest.java` — real TCP two-player game loop, room capacity, disconnects, turn validation, stale commands, purchases, scoring and finish, plus a deterministic custom-catalog room exercising the `CHOOSE` command and busy/private choice snapshots.
 
 All Android Java sources compile against Android SDK Platform 35. A full APK build and physical Android device testing (NSD discovery, layout, and Wi-Fi/hotspot behavior) still need to be run in an environment with the Android Gradle dependencies available.

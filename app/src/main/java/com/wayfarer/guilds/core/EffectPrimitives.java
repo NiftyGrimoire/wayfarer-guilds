@@ -22,6 +22,7 @@ public final class EffectPrimitives {
             case "hand":return RulesEngine.Zone.HAND;case "deck":case "deckTop":case "deckBottom":return RulesEngine.Zone.DECK;
             case "discard":return RulesEngine.Zone.DISCARD;case "play":return RulesEngine.Zone.PLAY;
             case "setAside":return RulesEngine.Zone.SET_ASIDE;case "trash":return RulesEngine.Zone.TRASH;
+            case "islandMat":return RulesEngine.Zone.ISLAND_MAT;case "nativeMat":return RulesEngine.Zone.NATIVE_MAT;
             default:throw new IllegalArgumentException("Unknown zone "+name);
         }
     }

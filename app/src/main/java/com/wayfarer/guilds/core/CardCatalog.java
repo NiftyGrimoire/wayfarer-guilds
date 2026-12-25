@@ -49,7 +49,7 @@ public final class CardCatalog {
                 Map<String,Object> t=Json.object(raw,"trigger");Json.keys(t,"event","timing","zone","scope","optional","effects");
                 String event=Json.string(t.get("event"),"event"),timing=Json.string(t.get("timing"),"timing"),zone=Json.string(t.get("zone"),"zone");
                 if(!Arrays.asList("play","gain","buy","trash","discard","attack","turnStart","turnEnd").contains(event)
-                        ||!Arrays.asList("before","after").contains(timing)||!Arrays.asList("hand","play","discard","deck","setAside","trash").contains(zone))
+                        ||!Arrays.asList("before","after").contains(timing)||!Arrays.asList("hand","play","discard","deck","setAside","islandMat","nativeMat","trash").contains(zone))
                     throw new IllegalArgumentException("Unknown trigger event, timing, or zone");
                 String scope=Json.string(t.getOrDefault("scope",Arrays.asList("attack","turnStart","turnEnd").contains(event)?"any":"self"),"scope");
                 if(!scope.equals("any")&&!scope.equals("self"))throw new IllegalArgumentException("Unknown trigger scope");

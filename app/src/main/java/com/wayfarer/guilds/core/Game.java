@@ -32,6 +32,7 @@ public final class Game {
     private int nextId=1, round=1;
     private TurnPhase turnPhase=TurnPhase.ACTION;
     private boolean bought, started;
+    private Player endingPlayer;
     private String message="Waiting for the host to open a room.";
     public Game(CardCatalog catalog) { this(catalog,new Random()); }
     public Game(CardCatalog catalog,Random rng) {
@@ -124,6 +125,11 @@ public final class Game {
         demand(selected!=null,"Invalid selection.");
         engine.submit(id,choiceId,selected);
         settle();
+        if(endingPlayer!=null&&!engine.busy()&&engine.active()==0) {
+            Player p=endingPlayer;
+            endingPlayer=null;
+            advanceAfterEndTurn(p);
+        }
         revision++;
     }
     public void buy(int id,int index) {
@@ -141,10 +147,18 @@ public final class Game {
     }
     public void endTurn(int id) {
         Player p=active(id);
-        demand(!engine.busy(),"Resolve the current choice first.");
+        demand(endingPlayer==null&&!engine.busy(),"Resolve the current choice first.");
         engine.endTurn(id);
         settle();
         revision++;
+        if(engine.busy()||engine.active()!=0) {
+            endingPlayer=p;
+            message=p.name+" is resolving end-of-turn effects.";
+            return;
+        }
+        advanceAfterEndTurn(p);
+    }
+    private void advanceAfterEndTurn(Player p) {
         if(engine.pile("province")==0||engine.emptySupplyPiles()>=3) {
             finish();
             return;
@@ -209,6 +223,7 @@ public final class Game {
         return card.types.contains("action")||card.types.contains("treasure");
     }
     private String nameFor(int id) {
+
         for(Player p:players) if(p.id==id) return p.name;
         return "Player";
     }

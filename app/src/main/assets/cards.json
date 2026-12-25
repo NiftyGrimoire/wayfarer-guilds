@@ -767,7 +767,7 @@
           "timing": "before",
           "zone": "hand",
           "scope": "any",
-          "optional": true,
+          "optional": false,
           "effects": [
             {
               "effect": "diplomatReaction"
@@ -976,6 +976,9 @@
       "description": "Trash a card. Gain one costing up to 2 more; Action/Treasure to deck, Victory causes Curses.",
       "play": [
         {
+          "effect": "replaceAttack"
+        },
+        {
           "effect": "replace"
         }
       ]
@@ -988,7 +991,7 @@
         "action"
       ],
       "marketCopies": 10,
-      "description": "+2 cards, +1 action. Put a card from your hand onto your deck.",
+      "description": "+2 cards, +1 action. Take a card from your hand and put it anywhere in your deck.",
       "play": [
         {
           "effect": "secretPassage"
@@ -1160,10 +1163,24 @@
         "attack"
       ],
       "marketCopies": 10,
-      "description": "Gain a card costing up to 4 to set aside; next turn put it into your hand.",
+      "description": "Gain a card costing up to 4, setting it aside. At the start of your next turn, put it into your hand. While it's set aside, when another player gains a copy of it on their turn, they gain a Curse.",
       "play": [
         {
           "effect": "blockade"
+        }
+      ],
+      "triggers": [
+        {
+          "event": "gain",
+          "timing": "after",
+          "zone": "play",
+          "scope": "any",
+          "optional": false,
+          "effects": [
+            {
+              "effect": "blockadeReaction"
+            }
+          ]
         }
       ]
     },
@@ -1206,22 +1223,10 @@
         "attack"
       ],
       "marketCopies": 10,
-      "description": "+2 coins. Next turn +1 card.",
+      "description": "+2 coins. At the start of your next turn, +1 card. Until then, each other player trashes the first Silver or Gold they play each turn.",
       "play": [
         {
-          "effect": "bonus",
-          "coins": 2
-        },
-        {
-          "effect": "delay",
-          "turns": 1,
-          "hold": true,
-          "effects": [
-            {
-              "effect": "bonus",
-              "cards": 1
-            }
-          ]
+          "effect": "corsair"
         }
       ],
       "triggers": [
@@ -1464,7 +1469,7 @@
         "duration"
       ],
       "marketCopies": 10,
-      "description": "Take an extra turn with a 3-card hand if this is your first Outpost this turn.",
+      "description": "If this is the first time you played an Outpost this turn, and the previous turn wasn't yours, take an extra turn after this one with a 3-card hand.",
       "play": [
         {
           "effect": "outpost"
@@ -1493,7 +1498,7 @@
           "timing": "after",
           "zone": "hand",
           "scope": "any",
-          "optional": true,
+          "optional": false,
           "effects": [
             {
               "effect": "pirateReaction"
@@ -1523,7 +1528,7 @@
           "timing": "after",
           "zone": "play",
           "scope": "any",
-          "optional": true,
+          "optional": false,
           "effects": [
             {
               "effect": "sailorReaction"

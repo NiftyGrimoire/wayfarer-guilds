@@ -50,6 +50,8 @@ public final class RulesEngine {
     private final ArrayList<Instance> trash=new ArrayList<>();
     private final ArrayList<CostChange> costChanges=new ArrayList<>();
     private final ArrayList<Delay> delayed=new ArrayList<>();
+    private final Set<Long> inactiveTriggers=new HashSet<>();
+    private final Map<Long,Long> attachments=new HashMap<>();
     private final Map<Integer,List<Card>> lastTurnGains=new HashMap<>(), turnGains=new HashMap<>();
     private final ArrayDeque<Turn> extraTurns=new ArrayDeque<>();
     private final ArrayDeque<Runnable> queue=new ArrayDeque<>();
@@ -57,7 +59,7 @@ public final class RulesEngine {
     private final Map<String,Handler> handlers=new LinkedHashMap<>();
     private final Map<String,ScoreHandler> scores=new LinkedHashMap<>();
     private long nextCard=1,nextChoice=1;
-    private int active,normalCursor;
+    private int active,normalCursor,turnSerial,lastTurnPlayer;
     private Pending pending;
     private boolean pumping,failed;
 
@@ -108,7 +110,16 @@ public final class RulesEngine {
     public int resource(int player,String name){return player(player).resources.getOrDefault(name,0);}
     public int token(int player,String name){return player(player).tokens.getOrDefault(name,0);}
     public int turnCount(int player){return player(player).turns;}
+    public int turnSerial(){return turnSerial;}
+    public int previousTurnPlayer(){return lastTurnPlayer;}
     public int playedActions(int player){return player(player).actionsPlayed;}
+    public void attach(Instance source,Instance target){
+        require(source!=null&&target!=null,"Cannot attach missing cards");attachments.put(source.id,target.id);
+    }
+    public Instance attachedIn(int owner,Zone zone,Instance source){
+        if(source==null)return null;Long id=attachments.get(source.id);if(id==null)return null;
+        for(Instance card:list(owner,zone))if(card.id==id)return card;return null;
+    }
     public List<Integer> playerIds(){return Collections.unmodifiableList(new ArrayList<>(players.keySet()));}
     public List<Card> lastTurnGains(int player){return Collections.unmodifiableList(new ArrayList<>(lastTurnGains.getOrDefault(player,Collections.emptyList())));}
     public boolean busy(){return pending!=null||pumping||!queue.isEmpty()||failed;}
@@ -151,7 +162,8 @@ public final class RulesEngine {
         Instance card=find(actor,Zone.HAND,instance);
         require(times>=1&&times<=10,"Invalid repeat count");
         if(consumeAction)require(resource(actor,"actions")>0,"No actions left");
-        if(consumeAction){adjust(player(actor).resources,"actions",-1);player(actor).actionsPlayed++;}
+        if(consumeAction)adjust(player(actor).resources,"actions",-1);
+        inactiveTriggers.remove(card.id);
         list(actor,Zone.HAND).remove(card);list(actor,Zone.PLAY).add(card);
         enqueuePlay(actor,card,times);pump();
     }
@@ -170,8 +182,7 @@ public final class RulesEngine {
     }
     public void startTurn(Turn turn,int initialActions,int initialBuys){
         idle();require(active==0,"Previous turn still active");
-        Player p=player(turn.player);active=turn.player;p.turns++;
-        lastTurnGains.put(active,new ArrayList<>(turnGains.getOrDefault(active,Collections.emptyList())));
+        Player p=player(turn.player);active=turn.player;p.turns++;turnSerial++;
         turnGains.put(active,new ArrayList<>());
         p.actionsPlayed=0;p.boughtVictory=false;
         p.resources.put("actions",initialActions);p.resources.put("buys",initialBuys);
@@ -179,17 +190,46 @@ public final class RulesEngine {
         drawTo(actorContext(active),Math.max(0,turn.handSize-list(active,Zone.HAND).size()));
         int owner=active;List<Delay> due=new ArrayList<>();
         for(Delay d:delayed)if(d.player==owner&&d.due<=p.turns)due.add(d);
+        for(Delay d:due)if(d.hold&&d.source!=null)inactiveTriggers.add(d.source.id);
         Event event=new Event("turnStart",owner,owner,null);
-        event(event,()->{
-            for(int i=due.size()-1;i>=0;i--){
-                Delay d=due.get(i);queue.addFirst(()->{
-                    // Keep the source held through all its follow-up effects and pending choices.
-                    queue.addFirst(()->delayed.remove(d));Context c=new Context(owner,d.source,event,"after");sequence(c,d.effects);
-                    List<Instance> remaining=new ArrayList<>();for(Instance card:d.returning)if(list(owner,Zone.SET_ASIDE).contains(card))remaining.add(card);
-                    if(!remaining.isEmpty())c.moveAll(remaining,Zone.SET_ASIDE,d.destination,false);
-                });
-            }
-        });pump();
+        event(event,()->scheduleDueDelays(owner,event,new ArrayList<>(due)));pump();
+    }
+    /** Resolve due Duration effects one at a time, letting the player choose their order. */
+    private void scheduleDueDelays(int owner,Event event,List<Delay> remaining){
+        for(int i=remaining.size()-1;i>=0;i--){
+            Delay d=remaining.get(i);
+            if(!delayed.contains(d)){remaining.remove(i);continue;}
+            if(d.effects.isEmpty()&&d.returning.isEmpty()){delayed.remove(d);remaining.remove(i);}
+        }
+        if(remaining.isEmpty())return;
+        if(remaining.size()==1){
+            Delay d=remaining.remove(0);
+            resolveDueDelay(owner,event,d,()->scheduleDueDelays(owner,event,remaining));
+            return;
+        }
+        List<Option> options=new ArrayList<>();
+        for(int i=0;i<remaining.size();i++){
+            Delay d=remaining.get(i);String label=d.source==null?"Duration effect":d.source.card.title;
+            options.add(new Option(Integer.toString(i),label));
+        }
+        Context c=new Context(owner,null,event,"after");
+        c.choose("Choose the next Duration card to resolve",options,1,1,false,ids->{
+            Delay d=remaining.remove(Integer.parseInt(ids.get(0)));
+            resolveDueDelay(owner,event,d,()->scheduleDueDelays(owner,event,remaining));
+        });
+    }
+    private void resolveDueDelay(int owner,Event event,Delay d,Runnable continuation){
+        queue.addFirst(()->{
+            Context c=new Context(owner,d.source,event,"after");
+            queue.addFirst(continuation);
+            queue.addFirst(()->{
+                List<Instance> remaining=new ArrayList<>();
+                for(Instance card:d.returning)if(list(owner,Zone.SET_ASIDE).contains(card))remaining.add(card);
+                if(!remaining.isEmpty())c.moveAll(remaining,Zone.SET_ASIDE,d.destination,false);
+                delayed.remove(d);
+            });
+            sequence(c,d.effects);
+        });
     }
     public void endTurn(int actor){
         idle();require(active==actor,"Not your turn");
@@ -199,7 +239,9 @@ public final class RulesEngine {
                 boolean held=false;for(Delay d:delayed)if(d.hold&&d.source!=null&&d.source.id==c.id){held=true;break;}
                 if(!held)rawMove(actor,Zone.PLAY,actor,Zone.DISCARD,c,false);
             }
-            costChanges.clear();active=0;
+            lastTurnGains.put(actor,new ArrayList<>(turnGains.getOrDefault(actor,Collections.emptyList())));
+            turnGains.put(actor,new ArrayList<>());
+            costChanges.clear();lastTurnPlayer=actor;active=0;
         });
         event(new Event("turnEnd",actor,actor,null),()->{});pump();
     }
@@ -260,6 +302,7 @@ public final class RulesEngine {
     }
     private void enqueuePlay(int actor,Instance card,int times){
         for(int i=0;i<times;i++)queue.addFirst(()->{
+            if(card.card().types.contains("action"))player(actor).actionsPlayed++;
             Event e=new Event("play",actor,actor,card);
             event(e,()->sequence(new Context(actor,card,e,"after"),card.card.onPlay));
         });
@@ -286,6 +329,7 @@ public final class RulesEngine {
             // Trash triggers are tied to the card in the event, not every card globally.
             Collection<Instance> instances=zone==Zone.TRASH?(event.card!=null&&trash.contains(event.card)?Collections.singletonList(event.card):Collections.emptyList()):new ArrayList<>(list(owner,zone));
             for(Instance instance:instances)for(Card.Trigger trigger:instance.card.triggers){
+                if(inactiveTriggers.contains(instance.id))continue;
                 if(!trigger.event().equals(event.name)||!trigger.timing().equals(timing)||!EffectPrimitives.zone(trigger.zone()).equals(zone))continue;
                 if(trigger.scope().equals("self")&&(event.card==null||event.card.id!=instance.id))continue;
                 int triggerOwner=owner;
@@ -317,6 +361,7 @@ public final class RulesEngine {
         public void bonus(String resource,int amount){adjust(player(actor).resources,resource,amount);}
         public void draw(int amount){drawTo(this,amount);}
         public void token(String name,int delta){adjust(player(actor).tokens,name,delta);}
+        public void setToken(String name,int value){require(value>=0&&value<=1000000,"Token out of bounds");player(actor).tokens.put(name,value);}
         public void pileToken(String id,String name,int delta){
             require(supply.containsKey(id),"Unknown pile");adjust(pileTokens.computeIfAbsent(id,k->new HashMap<>()),name,delta);
         }
@@ -346,6 +391,13 @@ public final class RulesEngine {
             if(!event.isEmpty())event(new Event(event,actor,actor,card),()->rawMove(actor,from,actor,to,card,bottom));
             else rawMove(actor,from,actor,to,card,bottom);
         }
+        /** Move a card from another owned zone into the deck at a public position counted from the top. */
+        public void moveToDeckPosition(Instance card,Zone from,int fromTop){
+            require(from!=Zone.DECK&&from!=Zone.TRASH,"Invalid deck placement");
+            List<Instance> source=list(actor,from);require(source.remove(card),"Card moved before resolution");
+            List<Instance> deck=list(actor,Zone.DECK);require(fromTop>=0&&fromTop<=deck.size(),"Invalid deck position");
+            deck.add(deck.size()-fromTop,card);
+        }
         public void moveAll(List<Instance> cards,Zone from,Zone to,boolean bottom){
             // First selected is topmost for top-deck moves. Queue insertion is reversed
             // because the resolver executes the deque from the front.
@@ -360,13 +412,14 @@ public final class RulesEngine {
             require(destination!=Zone.TRASH&&pile(id)>0,"Card unavailable");Card card=catalog.byId(id);
             supply.put(id,pile(id)-1);enqueueGain(actor,new Instance(nextCard++,card),destination,bottom);
         }
-        public void gainUntil(String id,Zone destination,int turns,Zone returnDestination,boolean hold){
+        public Instance gainUntil(String id,Zone destination,int turns,Zone returnDestination,boolean hold){
             require(destination!=Zone.TRASH&&returnDestination!=Zone.TRASH&&pile(id)>0,"Card unavailable");
             Card card=catalog.byId(id);supply.put(id,pile(id)-1);
             Instance gained=new Instance(nextCard++,card);
             enqueueGain(actor,gained,destination,false);
             delayed.add(new Delay(actor,player(actor).turns+turns,source,Collections.emptyList(),hold,
                     Collections.singletonList(gained),returnDestination));
+            return gained;
         }
         public void transfer(Instance card,Zone from,int recipient,Zone to,boolean bottom){
             require(from!=Zone.TRASH&&to!=Zone.TRASH,"Use gain or trash for unowned cards");player(recipient);
@@ -397,7 +450,7 @@ public final class RulesEngine {
         }
         public void reveal(List<Instance> cards,boolean publicly){reveals.add(new Reveal(publicly?0:actor,cards));}
         public void play(Instance card,Zone from,int times){
-            require(times>=1&&times<=10,"Invalid repeat count");if(from!=Zone.PLAY)rawMove(actor,from,actor,Zone.PLAY,card,false);
+            require(times>=1&&times<=10,"Invalid repeat count");inactiveTriggers.remove(card.id);if(from!=Zone.PLAY)rawMove(actor,from,actor,Zone.PLAY,card,false);
             enqueuePlay(actor,card,times);
         }
         public void attack(List<EffectSpec> effects){
