@@ -92,8 +92,10 @@ public class SmokeTest {
                 if(value>0)benefits++;
             check(benefits>=2,"At least two benefits: "+bonus.id());
         }
-        check(catalog.byId("guild-chronicler").marketCopies==3&&catalog.cards().stream()
-            .filter(c->c.onPlay.stream().anyMatch(e->e.number("renown",0)>0)).count()==1,"Only the scarce Chronicler grants direct points");
+        check(catalog.cards().stream().filter(c->c.types.contains("action")&&c.isMarket())
+            .allMatch(c->c.marketCopies==7),"All guild market piles use the same standard supply");
+        check(catalog.cards().stream()
+            .filter(c->c.onPlay.stream().anyMatch(e->e.number("renown",0)>0)).count()==1,"Only Chronicler grants direct points");
         RulesEngine optionalTrash=new RulesEngine(catalog,new Random(17));optionalTrash.addPlayer(1);
         RulesEngine.Instance archive=optionalTrash.seed(1,"archive-keeper",RulesEngine.Zone.HAND);
         RulesEngine.Instance keep=optionalTrash.seed(1,"provision-pack",RulesEngine.Zone.DECK);
