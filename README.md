@@ -74,4 +74,6 @@ All Android Java sources compile against Android SDK Platform 35. A full APK bui
 - The host broadcasts snapshots with blocking socket writes while holding the room lock; a stalled client can delay other players. A per-peer outbound queue would isolate slow connections.
 - Add match history and optional animation/card art.
 
+See [known issues and review findings](docs/known-issues.md) for the current prioritized correctness follow-ups.
+
 See [effect and catalog reference](docs/effects.md) for the card JSON format, effect handlers, and kernel integration details.
