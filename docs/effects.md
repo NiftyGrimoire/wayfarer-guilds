@@ -26,7 +26,7 @@ This example is original, and can be loaded by the advanced kernel. It is not in
 
 | Effect | Parameters and semantics |
 |---|---|
-| bonus | cards, supplies, insight, renown, coins, actions, buys; omitted fields zero; cards drawn first |
+| bonus | cards, supplies, insight (legacy engine resource, unused by the current game), renown, coins, actions, buys; omitted fields zero; cards drawn first |
 | draw | count: draw up to count, reshuffling discard if necessary |
 | move | from, to, count, optional, type, minCost, maxCost, notId; player selects eligible cards; for deck source inspect only look cards |
 | moveSelf | from, to; move the source card if it remains in that zone |
@@ -68,7 +68,7 @@ End-game scoring supports fixed, pointsPerOwned, pointsPerDistinctName, and poin
 
 ## Current integration and boundaries
 
-- The Android/LAN game uses the compact bundled catalog with immediate bonuses and fixed scoring. Clients negotiate protocol WAYFARER/4 and the catalog SHA-256 fingerprint before joining. Snapshots encode stable card IDs, effective pile costs, remaining supply, turn budget, and each recipient’s hand and choice state. A separate score-visibility flag allows negative totals without indicating a hidden score.
+- The Android/LAN game uses the compact bundled catalog with immediate bonuses and fixed scoring. Insight is not used by the active card catalog or turn/scoring policy; direct renown bonuses still apply immediately. Clients negotiate protocol WAYFARER/5 and the catalog SHA-256 fingerprint before joining. Snapshots encode stable card IDs, effective pile costs, remaining supply, turn budget, and each recipient’s hand and choice state. A separate score-visibility flag allows negative totals without indicating a hidden score.
 - Affliction cards are non-playable score cards. Their setup stock is capped by the catalog’s marketCopies and ten copies per opponent. Blight uses the existing fixed score handler with points: -1; targeted gain effects can reference its ID.
 - Solo practice uses PracticeSession to dispatch the same commands directly to a one-seat Game; it needs no socket transport. The normal LAN two-player minimum is unchanged.
 - The advanced kernel is a pure Java module with an authoritative in-memory state, resumable choices, explicit reveal audiences and event hooks. Game now delegates to it. The choice panel sends a choice ID, selected option IDs (in selection order), and revision; Game and RulesEngine validate the owner and selection. Other players only receive the choosing player ID. Reveal records are filtered by viewer, and the latest reveal batch is included in the recipient’s snapshot.

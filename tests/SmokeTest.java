@@ -44,6 +44,18 @@ public class SmokeTest {
     }
     public static void main(String[] args)throws Exception{
         try(InputStream in=Files.newInputStream(Path.of("app/src/main/assets/cards.json"))){catalog=CardCatalog.load(in);}
+        String activeCatalog=Files.readString(Path.of("app/src/main/assets/cards.json"));
+        check(!activeCatalog.toLowerCase(Locale.ROOT).contains("insight"),"Active catalog has no Insight");
+        check(catalog.byId("trail-journal").onPlay.get(0).number("cards",0)==1
+            &&catalog.byId("trail-journal").onPlay.get(0).number("actions",0)==1,"Journal draws and refunds an action");
+        CardCatalog legacy=CardCatalog.parse(activeCatalog.replaceFirst("\"coins\": 1","\"coins\": 1, \"insight\": 9, \"renown\": 3"));
+        PracticeSession legacyPractice=new PracticeSession(legacy,"Legacy resource",new Random(17));
+        Game.View lv=legacyPractice.view();
+        lv=legacyPractice.action("PLAY",lv.revision(),currency(lv));
+        check(lv.players().get(0).renown()==3&&lv.players().get(0).score()==5,"Direct renown counts immediately");
+        lv=legacyPractice.action("END",lv.revision(),0);
+        check(lv.players().get(0).renown()==3&&lv.players().get(0).score()==5,"No automatic Insight conversion");
+        System.out.println("PASS: Insight inactive; direct renown remains immediate");
         // Pure rules validation, deterministic.
         Game game=new Game(catalog,new Random(17));
         int a=game.join("Alice",true), b=game.join("Bob",false);

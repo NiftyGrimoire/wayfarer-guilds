@@ -126,11 +126,12 @@
         "knowledge"
       ],
       "starterCopies": 1,
-      "description": "1 insight",
+      "description": "Draw 1; +1 action",
       "play": [
         {
           "effect": "bonus",
-          "insight": 1
+          "cards": 1,
+          "actions": 1
         }
       ]
     },
@@ -178,12 +179,12 @@
         "knowledge"
       ],
       "marketCopies": 7,
-      "description": "2 insight; draw 1",
+      "description": "Draw 1; 1 coin",
       "play": [
         {
           "effect": "bonus",
-          "insight": 2,
-          "cards": 1
+          "cards": 1,
+          "coins": 1
         }
       ]
     },
@@ -214,11 +215,11 @@
         "knowledge"
       ],
       "marketCopies": 7,
-      "description": "3 insight",
+      "description": "1 renown",
       "play": [
         {
           "effect": "bonus",
-          "insight": 3
+          "renown": 1
         }
       ]
     },
@@ -231,13 +232,12 @@
         "ally"
       ],
       "marketCopies": 7,
-      "description": "1 coin; 1 insight; 2 renown",
+      "description": "2 coins; 2 renown",
       "play": [
         {
           "effect": "bonus",
-          "insight": 1,
-          "renown": 2,
-          "coins": 1
+          "coins": 2,
+          "renown": 2
         }
       ]
     },
@@ -269,11 +269,11 @@
         "knowledge"
       ],
       "marketCopies": 7,
-      "description": "2 insight; 3 renown",
+      "description": "Draw 1; 3 renown",
       "play": [
         {
           "effect": "bonus",
-          "insight": 2,
+          "cards": 1,
           "renown": 3
         }
       ]

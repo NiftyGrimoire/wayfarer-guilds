@@ -1,6 +1,6 @@
 # Wayfarer Guilds - solo and LAN deck-building prototype
 
-A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. This is an original fantasy game using a shared deck-building economy and its own rotating guild market, insight and renown rules. No third-party artwork is included.
+A native Android multiplayer project intended to establish reusable LAN infrastructure and a separate rules layer. This is an original fantasy game using a shared deck-building economy and its own rotating guild market and renown rules. No third-party artwork is included.
 
 ## Open and run
 
@@ -40,9 +40,9 @@ Some guest networks isolate clients and block local connections; try a private n
 ## Current game rules
 
 - Start with six Provision Packs, two Homestead Charters, one Trail Journal and one Ridge Scout.
-- A turn begins with five cards, two guild actions and two purchases. Currency cards do not cost actions; holdings and afflictions are not playable. Other cards use one action. Currency and guild effects produce coins, insight, card draws or renown.
+- A turn begins with five cards, two guild actions and two purchases. Currency cards do not cost actions; holdings and afflictions are not playable. Other cards use one action. Currency and guild effects produce coins, card draws, additional actions or renown.
 - The seven permanent supply piles are separate from the rotating five-offer guild market. A purchase uses one purchase and the listed coin cost, adds a card to the discard pile, and reduces stock. A guild-market purchase rotates the offer; basic piles stay in place, even if empty.
-- Every three insight becomes one renown at turn end. After ten rounds or a completed round with a guild at 25 renown, the highest total of renown, holding points, and negative affliction points wins. Blight costs no coins, has no play effect, and subtracts one point per owned copy. Its supply starts with ten copies per opponent (10/20/30 in a 2/3/4-player game), and effects can grant it from the shared pile.
+- Card effects award renown immediately; there is no end-of-turn resource conversion. After ten rounds or a completed round with a guild at 25 renown, the highest total of renown, holding points, and negative affliction points wins. Blight costs no coins, has no play effect, and subtracts one point per owned copy. Its supply starts with ten copies per opponent (10/20/30 in a 2/3/4-player game), and effects can grant it from the shared pile.
 
 | Basic card | Cost | Value |
 | --- | ---: | --- |

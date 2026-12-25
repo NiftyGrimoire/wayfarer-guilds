@@ -10,7 +10,7 @@ public final class Game {
     public enum Phase { LOBBY, PLAYING, FINISHED, ABORTED }
     public record PlayerView(int id,String name,int renown,int score,boolean scoreVisible,int deck,int discard,int hand,boolean host) {}
     public record Pile(Card card,int cost,int copies) {}
-    public record View(long revision,Phase phase,int you,int turn,int round,int coins,int insight,int actions,int buys,
+    public record View(long revision,Phase phase,int you,int turn,int round,int coins,int actions,int buys,
                        List<PlayerView> players,List<Card> hand,List<Pile> basics,List<Pile> market,
                        List<Card> played,int choosing,RulesEngine.Choice choice,List<Card> revealed,String message) {}
     private record Player(int id,String name,boolean host) {}
@@ -107,10 +107,8 @@ public final class Game {
     }
     public void endTurn(int id){
         Player p=active(id);
-        int gained=engine.resource(id,"insight")/3;
-        if(gained>0)engine.resolve(id,Collections.singletonList(new EffectSpec("bonus",Collections.singletonMap("renown",gained))));
         ending=true;engine.endTurn(id);
-        message=p.name()+" earned "+gained+" renown from insight.";changed();
+        message=p.name()+" ended their turn.";changed();
     }
     public void choose(int id,long choiceId,List<String> selected){
         demand(phase==Phase.PLAYING,"No active expedition.");player(id);
@@ -168,7 +166,7 @@ public final class Game {
         ArrayList<Card> visible=new ArrayList<>();
         if(phase==Phase.PLAYING)for(RulesEngine.Reveal r:reveals)
             if(r.viewer()==0||r.viewer()==id)for(RulesEngine.Instance x:r.cards())visible.add(x.card());
-        return new View(revision,phase,id,turn,round,resource(turn,"coins"),resource(turn,"insight"),resource(turn,"actions"),resource(turn,"buys"),
+        return new View(revision,phase,id,turn,round,resource(turn,"coins"),resource(turn,"actions"),resource(turn,"buys"),
                 copy(views),started?definitions(engine.zone(id,HAND)):Collections.emptyList(),piles(basics,id),piles(market,id),
                 turn>0?definitions(engine.zone(turn,PLAY)):Collections.emptyList(),started&&phase==Phase.PLAYING?choosing():0,
                 started&&phase==Phase.PLAYING?engine.pendingChoice(id):null,copy(visible),message);

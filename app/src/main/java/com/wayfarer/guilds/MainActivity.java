@@ -145,7 +145,7 @@ public final class MainActivity extends Activity {
         LinearLayout p=panel(body); add(p,text("2-4 players",18,INK,true)); gap(p,8);
         add(p,text("Connect phones to the same Wi-Fi or hotspot for multiplayer, or start solo practice without a network.",15,MUTED,false));
         section("How to play");
-        add(body,text("Each turn, play currency cards freely and spend up to two actions on guild cards. Use coins for up to two purchases, from permanent basic piles or the rotating guild market. Every three insight becomes one renown at turn end. After ten rounds, or a round in which a guild reaches 25 renown, combine holding points and renown, then subtract any Blight penalties to determine the winner.",15,MUTED,false));
+        add(body,text("Each turn, play currency cards freely and spend up to two actions on guild cards. Use coins for up to two purchases, from permanent basic piles or the rotating guild market. Card effects can award renown immediately. After ten rounds, or a round in which a guild reaches 25 renown, combine holding points and renown, then subtract any Blight penalties to determine the winner.",15,MUTED,false));
     }
     private void waiting(String message) {
         screen(false); title("Connecting",message);
@@ -349,9 +349,7 @@ public final class MainActivity extends Activity {
         boolean active=v.turn()==v.you(),ready=active&&v.choosing()==0;
         title((practice!=null?"Practice":"Expedition")+" · Round "+v.round()+" / "+Game.MAX_ROUNDS,active?"Your turn":nameFor(v,v.turn())+"'s turn");
         LinearLayout stats=row();
-        stat(stats,"COINS",String.valueOf(v.coins()),GOLD);stat(stats,"INSIGHT",String.valueOf(v.insight()),GREEN);
-        add(body,stats);gap(body,6);
-        LinearLayout limits=row();stat(limits,"ACTIONS",String.valueOf(v.actions()),INK);stat(limits,"PURCHASES",String.valueOf(v.buys()),INK);add(body,limits);
+        stat(stats,"COINS",String.valueOf(v.coins()),GOLD);stat(stats,"ACTIONS",String.valueOf(v.actions()),INK);stat(stats,"PURCHASES",String.valueOf(v.buys()),INK);add(body,stats);
         gap(body,8);add(body,text(v.message(),13,MUTED,false));
         if(v.choice()!=null)choicePanel(v);
         else if(v.choosing()!=0)notice("Waiting for "+nameFor(v,v.choosing())+" to resolve a choice.");
@@ -364,7 +362,7 @@ public final class MainActivity extends Activity {
         else handGrid(v,ready);
         if(active){
             gap(body,4);
-            Button end=button("End turn · +"+(v.insight()/3)+" renown",true,()->send("END",v.revision(),0));
+            Button end=button("End turn",true,()->send("END",v.revision(),0));
             end.setEnabled(ready);end.setAlpha(ready?1f:.45f);add(body,end);
         }
         if(!v.played().isEmpty()){

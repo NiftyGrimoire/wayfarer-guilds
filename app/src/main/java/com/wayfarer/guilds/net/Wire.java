@@ -5,13 +5,13 @@ import java.util.*;
 
 /** Bounded binary protocol. Every view is prepared for its specific recipient. */
 public final class Wire {
-    public static final String VERSION="WAYFARER/4", SERVICE="_wayfarer._tcp.";
+    public static final String VERSION="WAYFARER/5", SERVICE="_wayfarer._tcp.";
     public static final int DEFAULT_PORT=47281;
     private Wire(){}
     static void state(DataOutputStream out,Game.View v)throws IOException{
         out.writeUTF("STATE");out.writeLong(v.revision());out.writeUTF(v.phase().name());
         out.writeInt(v.you());out.writeInt(v.turn());out.writeInt(v.round());out.writeInt(v.coins());
-        out.writeInt(v.insight());out.writeInt(v.actions());out.writeInt(v.buys());
+        out.writeInt(v.actions());out.writeInt(v.buys());
         out.writeInt(v.players().size());
         for(Game.PlayerView p:v.players()){
             out.writeInt(p.id());out.writeUTF(p.name());out.writeInt(p.renown());out.writeInt(p.score());out.writeBoolean(p.scoreVisible());
@@ -28,7 +28,7 @@ public final class Wire {
     }
     static Game.View readState(DataInputStream in,CardCatalog catalog)throws IOException{
         long revision=in.readLong();Game.Phase phase=Game.Phase.valueOf(in.readUTF());
-        int you=in.readInt(),turn=in.readInt(),round=in.readInt(),coins=in.readInt(),insight=in.readInt(),actions=in.readInt(),buys=in.readInt();
+        int you=in.readInt(),turn=in.readInt(),round=in.readInt(),coins=in.readInt(),actions=in.readInt(),buys=in.readInt();
         int n=count(in,Game.MAX_PLAYERS);ArrayList<Game.PlayerView> players=new ArrayList<>();
         for(int i=0;i<n;i++)players.add(new Game.PlayerView(in.readInt(),in.readUTF(),in.readInt(),in.readInt(),in.readBoolean(),in.readInt(),in.readInt(),in.readInt(),in.readBoolean()));
         List<Card> hand=cards(in,catalog);List<Game.Pile> basics=piles(in,catalog),market=piles(in,catalog);
@@ -40,7 +40,7 @@ public final class Wire {
             if(owner!=you||owner!=choosing||min>max||max>options)throw new IOException("Invalid choice.");
             choice=new RulesEngine.Choice(id,owner,prompt,list,min,max,ordered);
         }
-        return new Game.View(revision,phase,you,turn,round,coins,insight,actions,buys,players,hand,basics,market,played,choosing,choice,cards(in,catalog),in.readUTF());
+        return new Game.View(revision,phase,you,turn,round,coins,actions,buys,players,hand,basics,market,played,choosing,choice,cards(in,catalog),in.readUTF());
     }
     private static void cards(DataOutputStream out,List<Card> cards)throws IOException{
         out.writeInt(cards.size());for(Card c:cards)out.writeUTF(c.id);
