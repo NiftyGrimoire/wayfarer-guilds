@@ -1,0 +1,77 @@
+name: Publish existing APK release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/publish-apk-release.yml'
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: Successful Android APK workflow run ID
+        required: true
+        type: string
+      artifact_name:
+        description: Exact APK artifact name from that run
+        required: true
+        type: string
+      release_tag:
+        description: Unique release tag (for example debug-10)
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: apk-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'Publish debug 9 APK as a release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RUN_ID: ${{ inputs.build_run_id || '51851912716' }}
+      ARTIFACT_NAME: ${{ inputs.artifact_name || 'WayfarerGuilds-debug-9' }}
+      RELEASE_TAG: ${{ inputs.release_tag || 'debug-9' }}
+    steps:
+      - name: Validate and download the existing APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN_ID" =~ ^[0-9]+$ ]] || { echo "Invalid build run ID"; exit 1; }
+          [[ "$ARTIFACT_NAME" =~ ^WayfarerGuilds-debug-[0-9]+$ ]] || { echo "Invalid artifact name"; exit 1; }
+          [[ "$RELEASE_TAG" =~ ^debug-[0-9]+$ ]] || { echo "Invalid release tag"; exit 1; }
+          run_json="$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID")"
+          [[ "$(jq -r '.conclusion' <<< "$run_json")" == success ]] || { echo "Build did not succeed"; exit 1; }
+          [[ "$(jq -r '.head_branch' <<< "$run_json")" == main ]] || { echo "Build is not from main"; exit 1; }
+          head_sha="$(jq -r '.head_sha' <<< "$run_json")"
+          [[ "$head_sha" =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid source commit"; exit 1; }
+          echo "BUILD_SHA=$head_sha" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/downloaded-apk" "$RUNNER_TEMP/release-assets"
+          gh run download "$BUILD_RUN_ID" --repo "$GITHUB_REPOSITORY" --name "$ARTIFACT_NAME" --dir "$RUNNER_TEMP/downloaded-apk"
+          mapfile -d '' -t apks < <(find "$RUNNER_TEMP/downloaded-apk" -type f -name '*.apk' -print0)
+          [[ "${#apks[@]}" == 1 ]] || { echo "Expected exactly one APK"; exit 1; }
+          unzip -tqq "${apks[0]}"
+          cp "${apks[0]}" "$RUNNER_TEMP/release-assets/WayfarerGuilds.apk"
+          sha256sum "$RUNNER_TEMP/release-assets/WayfarerGuilds.apk"
+
+      - name: Publish public download
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace its assets."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "$RUNNER_TEMP/release-assets/WayfarerGuilds.apk" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$BUILD_SHA" \
+            --title "Wayfarer Guilds — $RELEASE_TAG" \
+            --notes "Android debug APK for testing. Source build: https://github.com/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN_ID. Install only if you intend to test this prototype." \
+            --latest
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json url,assets,isDraft
